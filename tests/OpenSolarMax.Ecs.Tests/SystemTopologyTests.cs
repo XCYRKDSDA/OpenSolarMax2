@@ -265,12 +265,18 @@ public class SystemTopologyTests
     [MemberData(nameof(Cases))]
     public void 按声明排序系统(string caseName, SystemSpec[] systems, ExpectedOrder expected)
     {
+        // 数据准备：用例数据提供一组桩系统声明与期望排序结果；先把桩系统渲染并编译成类型集合。
         var types = CompileSystemTypes(systems);
+        // 执行被测功能：调用 SystemsTopology.BakeSortedSystemTypes 对系统类型集合做拓扑排序。
         var sorted = SystemsTopology.BakeSortedSystemTypes(types);
 
+        // 断言：积分阶段的系统顺序与期望一致。
         Assert.Equal(expected.Update ?? [], sorted.UpdateSystems.Select(t => t.Name));
+        // 断言：随动第一阶段的系统顺序与期望一致。
         Assert.Equal(expected.LateUpdate1 ?? [], sorted.LateUpdate1Systems.Select(t => t.Name));
+        // 断言：随动第二阶段的系统顺序与期望一致。
         Assert.Equal(expected.LateUpdate2 ?? [], sorted.LateUpdate2Systems.Select(t => t.Name));
+        // 断言：响应式系统的归类与期望一致。
         Assert.Equal(expected.Reactive ?? [], sorted.ReactiveSystems.Select(t => t.Name));
     }
 
@@ -278,7 +284,10 @@ public class SystemTopologyTests
     [MemberData(nameof(ExceptionCases))]
     public void 拒绝非法的系统声明(string caseName, SystemSpec[] systems)
     {
+        // 数据准备：用例数据提供一组非法的桩系统声明；先把桩系统渲染并编译成类型集合。
         var types = CompileSystemTypes(systems);
+        // 执行被测功能：对非法声明的类型集合调用拓扑排序。
+        // 断言：排序过程抛出异常，拒绝非法的系统声明。
         Assert.ThrowsAny<Exception>(() => SystemsTopology.BakeSortedSystemTypes(types));
     }
 }

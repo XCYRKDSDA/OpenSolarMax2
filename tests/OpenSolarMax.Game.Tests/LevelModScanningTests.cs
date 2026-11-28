@@ -113,35 +113,49 @@ public class LevelModScanningTests(GraphicsDeviceFixture deviceFixture)
     [TestCaseFolders]
     public void 构造GameSession时扫描模组目录并读取清单(string caseName)
     {
+        // 数据准备：定位用例文件夹，读取期望结果，把三个模组根目录组装成文件夹夹具并创建游戏服务。
         var caseDir = CaseDirectory(caseName);
         var expected = LoadExpected(caseDir);
         var folders = CreateFoldersFromCase(caseDir);
         using var services = CreateServices(folders);
 
+        // 执行被测功能：构造 GameSession，触发模组目录扫描与清单读取。
         using var session = new GameSession(services);
+        // 断言：扫描得到的关卡模组数量与期望一致。
         Assert.Equal(expected.Mods.Count, session.Mods.Count);
         foreach (var (want, got) in expected.Mods.Zip(session.Mods))
         {
+            // 断言：模组全名与期望一致。
             if (want.FullName is not null)
                 Assert.Equal(want.FullName, got.FullName);
+            // 断言：模组短名与期望一致。
             if (want.ShortName is not null)
                 Assert.Equal(want.ShortName, got.ShortName);
+            // 断言：作者与期望一致。
             if (want.Author is not null)
                 Assert.Equal(want.Author, got.Author);
+            // 断言：版本与期望一致。
             if (want.Version is not null)
                 Assert.Equal(want.Version, got.Version);
+            // 断言：描述与期望一致。
             if (want.Description is not null)
                 Assert.Equal(want.Description, got.Description);
+            // 断言：链接与期望一致。
             if (want.Link is not null)
                 Assert.Equal(want.Link, got.Link);
+            // 断言：音乐与期望一致。
             if (want.Music is not null)
                 Assert.Equal(want.Music, got.Music);
+            // 断言：预览图名称与期望一致。
             if (want.Preview is not null)
                 Assert.Equal(want.Preview, got.Preview?.Name);
+            // 断言：背景图名称与期望一致。
             if (want.Background is not null)
                 Assert.Equal(want.Background, got.Background?.Name);
+            // 断言：内容目录名称与期望一致。
             if (want.Content is not null)
                 Assert.Equal(want.Content, got.Content?.Name);
+            // 断言：关卡目录名称与期望一致。
             if (want.Levels is not null)
                 Assert.Equal(want.Levels, got.Levels.Name);
         }

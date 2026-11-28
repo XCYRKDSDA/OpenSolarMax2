@@ -150,8 +150,11 @@ public class RevolutionRelativeTransformTests
         Vector3 expected
     )
     {
+        // 数据准备：轨道、公转相位与按规格预先推导的期望位置均由用例数据提供。
+        // 执行被测功能：调用 CalculateTransform 计算实体相对轨道中心的位姿。
         var result = RevolutionUtils.CalculateTransform(orbit, state);
 
+        // 断言：计算得到的位置与期望位置在容差内一致。
         AssertEqual(expected, result.Translation);
     }
 
@@ -164,8 +167,11 @@ public class RevolutionRelativeTransformTests
         Quaternion expected
     )
     {
+        // 数据准备：圆形轨道、公转相位与按规格预先推导的期望朝向均由用例数据提供。
+        // 执行被测功能：调用 CalculateTransform 计算实体相对轨道中心的位姿。
         var result = RevolutionUtils.CalculateTransform(orbit, state);
 
+        // 断言：计算得到的朝向与期望朝向在容差内表示同一旋转。
         AssertEqual(expected, result.Rotation);
     }
 }
