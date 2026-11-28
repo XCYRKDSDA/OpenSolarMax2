@@ -6,6 +6,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Xna.Framework;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Utils;
 using OpenSolarMax.Mods.S2.Components;
 

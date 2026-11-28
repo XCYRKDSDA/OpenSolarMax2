@@ -5,6 +5,8 @@ using Microsoft.Extensions.Configuration;
 using Nine.Animations;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Systems;
 using OpenSolarMax.Mods.S2.Components;

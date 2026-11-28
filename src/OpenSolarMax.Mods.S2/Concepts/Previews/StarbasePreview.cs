@@ -7,6 +7,8 @@ using OneOf;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
 using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 
 namespace OpenSolarMax.Mods.S2.Concepts;
 

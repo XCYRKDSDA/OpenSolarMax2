@@ -1,5 +1,7 @@
 using Arch.Core;
 using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 
 namespace OpenSolarMax.Mods.S2.Components;
 

@@ -4,6 +4,7 @@ using Arch.Core.Extensions;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
 using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
 
 namespace OpenSolarMax.Game.Level;
 

@@ -8,6 +8,8 @@ using Microsoft.Xna.Framework;
 using Nine.Assets;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Utils;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Systems;

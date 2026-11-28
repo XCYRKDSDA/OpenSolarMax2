@@ -1,6 +1,7 @@
 using Arch.Buffer;
 using Arch.Core;
 using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
 
 namespace OpenSolarMax.Game.Utils;
 

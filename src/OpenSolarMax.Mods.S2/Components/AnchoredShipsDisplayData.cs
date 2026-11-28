@@ -1,6 +1,8 @@
 using Arch.Core;
 using Microsoft.Xna.Framework;
 using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 
 namespace OpenSolarMax.Mods.S2.Components;
 

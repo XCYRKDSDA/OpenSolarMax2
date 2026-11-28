@@ -5,7 +5,9 @@ using Arch.System.SourceGenerator;
 using Microsoft.Xna.Framework.Input;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
-using OpenSolarMax.Ecs.UI;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
+using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Mods.S2.Components;
 using OpenSolarMax.Mods.S2.Concepts;
 

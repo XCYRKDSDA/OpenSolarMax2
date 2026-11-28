@@ -19,6 +19,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.Xna.Framework;
 using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
 using Scriban;
 
 namespace OpenSolarMax.Ecs.Tests;
@@ -27,7 +28,7 @@ public class SystemTopologyTests
 {
     /// <summary>
     /// 一个桩系统的声明数据：名字、接口名、特性片段列表。
-    /// 接口与特性各自独立给出；特性片段是不带方括号的源码文本，例如 SimulateSystem、Tick(typeof(C1))。
+    /// 接口与特性各自独立给出；特性片段是不带方括号的源码文本，例如 Update、Tick(typeof(C1))。
     /// </summary>
     public sealed record SystemSpec(string Name, string Interface, string[] Attributes);
 
@@ -55,13 +56,12 @@ public class SystemTopologyTests
                         "A",
                         "ITickSystem",
                         [
-                            "SimulateSystem",
                             "Update",
                             "Tick(typeof(C1))",
                             "ExecuteBefore(typeof(B), \"A先于B\", typeof(C1))",
                         ]
                     ),
-                    new("B", "ITickSystem", ["SimulateSystem", "Update", "Tick(typeof(C1))"]),
+                    new("B", "ITickSystem", ["Update", "Tick(typeof(C1))"]),
                 },
                 new ExpectedOrder(Update: ["A", "B"])
             },
@@ -73,13 +73,12 @@ public class SystemTopologyTests
                         "A",
                         "ITickSystem",
                         [
-                            "SimulateSystem",
                             "Update",
                             "Tick(typeof(C1))",
                             "ExecuteAfter(typeof(B), \"A后于B\", typeof(C1))",
                         ]
                     ),
-                    new("B", "ITickSystem", ["SimulateSystem", "Update", "Tick(typeof(C1))"]),
+                    new("B", "ITickSystem", ["Update", "Tick(typeof(C1))"]),
                 },
                 new ExpectedOrder(Update: ["B", "A"])
             },
@@ -87,8 +86,8 @@ public class SystemTopologyTests
                 "按组件读写关系排序",
                 new SystemSpec[]
                 {
-                    new("A", "ITickSystem", ["SimulateSystem", "Update", "ReadPrev(typeof(C1))"]),
-                    new("B", "ITickSystem", ["SimulateSystem", "Update", "Tick(typeof(C1))"]),
+                    new("A", "ITickSystem", ["Update", "ReadPrev(typeof(C1))"]),
+                    new("B", "ITickSystem", ["Update", "Tick(typeof(C1))"]),
                 },
                 new ExpectedOrder(Update: ["A", "B"])
             },
@@ -96,12 +95,8 @@ public class SystemTopologyTests
                 "按ReadCurr后于写者排序",
                 new SystemSpec[]
                 {
-                    new("A", "ICalcSystem", ["SimulateSystem", "LateUpdate", "Calc(typeof(C1))"]),
-                    new(
-                        "B",
-                        "ICalcSystem",
-                        ["SimulateSystem", "LateUpdate", "ReadCurr(typeof(C1))"]
-                    ),
+                    new("A", "ICalcSystem", ["LateUpdate", "Calc(typeof(C1))"]),
+                    new("B", "ICalcSystem", ["LateUpdate", "ReadCurr(typeof(C1))"]),
                 },
                 new ExpectedOrder(LateUpdate2: ["A", "B"])
             },
@@ -109,16 +104,8 @@ public class SystemTopologyTests
                 "按Priority数值排序",
                 new SystemSpec[]
                 {
-                    new(
-                        "A",
-                        "ITickSystem",
-                        ["SimulateSystem", "Update", "Tick(typeof(C1))", "Priority(0)"]
-                    ),
-                    new(
-                        "B",
-                        "ITickSystem",
-                        ["SimulateSystem", "Update", "Tick(typeof(C1))", "Priority(1)"]
-                    ),
+                    new("A", "ITickSystem", ["Update", "Tick(typeof(C1))", "Priority(0)"]),
+                    new("B", "ITickSystem", ["Update", "Tick(typeof(C1))", "Priority(1)"]),
                 },
                 new ExpectedOrder(Update: ["A", "B"])
             },
@@ -130,7 +117,6 @@ public class SystemTopologyTests
                         "U",
                         "ICalcSystem",
                         [
-                            "SimulateSystem",
                             "LateUpdate",
                             "Calc(typeof(C1))",
                             "ExecuteBefore(typeof(D), \"U是D上游\", typeof(C1))",
@@ -139,9 +125,9 @@ public class SystemTopologyTests
                     new(
                         "D",
                         "IDelayedCalcSystem",
-                        ["SimulateSystem", "LateUpdate", "DelayedCalc", "Calc(typeof(C1))"]
+                        ["LateUpdate", "DelayedCalc", "Calc(typeof(C1))"]
                     ),
-                    new("V", "ICalcSystem", ["SimulateSystem", "LateUpdate", "Calc(typeof(C2))"]),
+                    new("V", "ICalcSystem", ["LateUpdate", "Calc(typeof(C2))"]),
                 },
                 new ExpectedOrder(LateUpdate1: ["U", "D"], LateUpdate2: ["V"])
             },
@@ -149,8 +135,8 @@ public class SystemTopologyTests
                 "单独归类响应式系统",
                 new SystemSpec[]
                 {
-                    new("A", "ITickSystem", ["SimulateSystem", "Update", "Tick(typeof(C1))"]),
-                    new("R", "IReactiveSystem", ["SimulateSystem", "Reactive"]),
+                    new("A", "ITickSystem", ["Update", "Tick(typeof(C1))"]),
+                    new("R", "IReactiveSystem", ["Reactive"]),
                 },
                 new ExpectedOrder(Update: ["A"], Reactive: ["R"])
             },
@@ -170,7 +156,6 @@ public class SystemTopologyTests
                         "A",
                         "ITickSystem",
                         [
-                            "SimulateSystem",
                             "Update",
                             "Tick(typeof(C1))",
                             "ExecuteBefore(typeof(B), \"A先于B\", typeof(C1))",
@@ -180,7 +165,6 @@ public class SystemTopologyTests
                         "B",
                         "ITickSystem",
                         [
-                            "SimulateSystem",
                             "Update",
                             "Tick(typeof(C1))",
                             "ExecuteBefore(typeof(A), \"B先于A\", typeof(C1))",
@@ -190,10 +174,7 @@ public class SystemTopologyTests
             },
             {
                 "拒绝接口与阶段不符的声明",
-                new SystemSpec[]
-                {
-                    new("A", "ICalcSystem", ["SimulateSystem", "Update", "Tick(typeof(C1))"]),
-                }
+                new SystemSpec[] { new("A", "ICalcSystem", ["Update", "Tick(typeof(C1))"]) }
             },
         };
 

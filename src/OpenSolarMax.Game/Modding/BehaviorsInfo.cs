@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
 
 namespace OpenSolarMax.Game.Modding;
 

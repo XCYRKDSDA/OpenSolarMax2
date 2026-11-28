@@ -7,7 +7,8 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Ecs;
-using OpenSolarMax.Ecs.UI;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Sessions;
 
 namespace OpenSolarMax.Game.Screens.ViewModels;

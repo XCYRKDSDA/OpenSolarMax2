@@ -3,7 +3,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Myra.Graphics2D;
 using OpenSolarMax.Ecs;
-using OpenSolarMax.Ecs.UI;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding.UI;
 
 namespace OpenSolarMax.Game.UI;
 

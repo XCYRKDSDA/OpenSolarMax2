@@ -1,4 +1,6 @@
 using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Mods.Common.Components;
 
 namespace OpenSolarMax.Mods.S2.Components;

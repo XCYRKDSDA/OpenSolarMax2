@@ -10,6 +10,7 @@ using Nine.Assets;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
 using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Audio;
 using OpenSolarMax.Game.Level;
 using OpenSolarMax.Game.Modding;

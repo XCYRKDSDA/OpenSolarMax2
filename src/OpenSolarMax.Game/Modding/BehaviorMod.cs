@@ -8,7 +8,8 @@ using Nine.Assets;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
 using OpenSolarMax.Ecs.Declaration;
-using OpenSolarMax.Ecs.UI;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding.UI;
 using Zio;
 using Zio.FileSystems;
 
@@ -290,10 +291,16 @@ public record BehaviorMod(
             if ((GetBehaviorTypeScene(type) & scene) == 0)
                 continue;
 
-            if (type.GetCustomAttribute<SimulateSystemAttribute>() is not null)
-                systemTypes.Simulate.Add(type);
+            var isSimulate = type.GetCustomAttribute<SimulateSystemAttribute>() is not null;
+            var isRender = type.GetCustomAttribute<RenderSystemAttribute>() is not null;
+            if (!isSimulate && !isRender)
+                throw new Exception(
+                    $"System {type} must declare SimulateSystemAttribute or RenderSystemAttribute."
+                );
 
-            if (type.GetCustomAttribute<RenderSystemAttribute>() is not null)
+            if (isSimulate)
+                systemTypes.Simulate.Add(type);
+            if (isRender)
                 systemTypes.Render.Add(type);
         }
 

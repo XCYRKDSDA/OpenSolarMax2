@@ -3,6 +3,8 @@ using Microsoft.Xna.Framework;
 using OneOf;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Mods.S2.Concepts;
 
 namespace OpenSolarMax.Mods.S2.Declarations;
