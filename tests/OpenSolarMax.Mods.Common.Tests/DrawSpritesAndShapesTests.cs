@@ -8,7 +8,7 @@
 // - 精灵四边形尺寸由 Size 与 VirtualFrame 的比值、Scale 与 SpriteScaling 决定。
 // - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 // - 精灵只绘制 Bounds 选取的纹理子区域。
-// - 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Alpha 与 Opacity。
+// - 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
 // - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
 // - Billboard 把三维旋转投影到二维平面后再绘制。
 // - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
@@ -389,8 +389,10 @@ public class DrawSpritesAndShapesTests
                 new ShapeCase(
                     new Shape
                     {
-                        Geometry = new Shape.Ring(Vector2.Zero, 10, 2),
-                        Fill = Color.White,
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
                         Billboard = false,
                     },
                     []
@@ -401,8 +403,10 @@ public class DrawSpritesAndShapesTests
                 new ShapeCase(
                     new Shape
                     {
-                        Geometry = new Shape.Arc(Vector2.Zero, 10, 2, 0, MathF.PI / 2),
-                        Fill = Color.White,
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0, MathF.PI / 2),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
                         Billboard = false,
                     },
                     []
@@ -413,8 +417,10 @@ public class DrawSpritesAndShapesTests
                 new ShapeCase(
                     new Shape
                     {
-                        Geometry = new Shape.Line(-10, 10, 2),
-                        Fill = Color.White,
+                        Geometry = new Shape.Line(-10, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
                         Billboard = false,
                     },
                     []
@@ -425,8 +431,10 @@ public class DrawSpritesAndShapesTests
                 new ShapeCase(
                     new Shape
                     {
-                        Geometry = new Shape.Ellipse(Vector2.Zero, 12, 6, 2),
-                        Fill = Color.White,
+                        Geometry = new Shape.Ellipse(Vector2.Zero, 12, 6),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
                         Billboard = false,
                     },
                     []
@@ -437,8 +445,10 @@ public class DrawSpritesAndShapesTests
                 new ShapeCase(
                     new Shape
                     {
-                        Geometry = new Shape.Rectangle(Vector2.Zero, new Vector2(16, 16), 2),
-                        Fill = Color.White,
+                        Geometry = new Shape.Rectangle(Vector2.Zero, new Vector2(16, 16)),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
                         Billboard = false,
                     },
                     []
