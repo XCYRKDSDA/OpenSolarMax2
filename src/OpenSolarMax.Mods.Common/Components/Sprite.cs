@@ -1,6 +1,8 @@
 using Microsoft.Xna.Framework;
 using Nine.Graphics;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 
 namespace OpenSolarMax.Mods.Common.Components;
 

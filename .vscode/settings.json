@@ -6,5 +6,9 @@
         "editor.defaultFormatter": "csharpier.csharpier-vscode"
     },
     "editor.formatOnSave": true,
-    "editor.formatOnPaste": true
+    "editor.formatOnPaste": true,
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.patterns": {
+        "*Tests.md": "${basename}.cs"
+    },
 }

@@ -2,7 +2,9 @@ using System.Reflection;
 using Arch.Buffer;
 using Arch.Core;
 using Arch.Core.Extensions;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Mods.Common.Components;
 
 namespace OpenSolarMax.Mods.Common.Systems;

@@ -2,7 +2,8 @@ using Arch.Core;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Myra.Graphics2D;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding.UI;
 
 namespace OpenSolarMax.Game.UI;

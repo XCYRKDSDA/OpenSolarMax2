@@ -1,12 +1,13 @@
 using System.Collections.Immutable;
 using System.Reflection;
-using OpenSolarMax.Game.Modding.Concept;
-using OpenSolarMax.Game.Modding.Declaration;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Concept;
+using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
 
 namespace OpenSolarMax.Game.Modding;
 
-internal record BakedBehaviorsInfo(
+public record BakedBehaviorsInfo(
     ImmutableDictionary<string, DeclarationTranslatorInfo> TranslatorTypes,
     ImmutableDictionary<string, ConceptInfo> ConceptInfos,
     StageSystemTypesCollection SystemTypes,
