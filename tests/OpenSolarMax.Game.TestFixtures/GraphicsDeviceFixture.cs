@@ -2,12 +2,13 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using OpenSolarMax.TestFixtures;
 using XNAGame = Microsoft.Xna.Framework.Game;
 
-namespace OpenSolarMax.Game.Fixtures;
+namespace OpenSolarMax.Game.TestFixtures;
 
 /// <summary>
-/// 测试进程内共享的图形设备夹具：创建一个 <see cref="GraphicsDevice"/>，提供给所有测试用例使用，
+/// 测试进程内共享的图形设备夹具创建一个 <see cref="GraphicsDevice"/>，提供给所有测试用例使用，
 /// 测试结束时统一释放。对设备的一切操作都必须通过 <see cref="Run(Action)"/> 提交执行。
 /// </summary>
 /// <remarks>
@@ -46,10 +47,9 @@ public sealed class GraphicsDeviceFixture : IDisposable
         // 因此设备在本专用线程上创建，后续设备操作也通过 Run 提交到这里执行。
         try
         {
-            // 通过 Game + GraphicsDeviceManager.ApplyChanges 创建设备而不调用 Run：
-            // MonoGame 创建 SDL 窗口时带有隐藏标志，只有 Run 才显示窗口，所以全程没有可见窗口。
-            // 不能绕过 Game 直接构造 GraphicsDevice：DesktopGL 下 GraphicsAdapter.CurrentDisplayMode
-            // 会读取 SdlGameWindow.Instance.Handle，直接构造会抛出空引用异常（MonoGame issue #5089）。
+            // 经 Game + GraphicsDeviceManager.ApplyChanges 创建设备，MonoGame 创建 SDL 窗口时带有隐藏标志，
+            // 窗口仅在 Run 时显示，故本夹具全程保持隐藏窗口。DesktopGL 下 GraphicsAdapter.CurrentDisplayMode
+            // 读取 SdlGameWindow.Instance.Handle，经 Game 创建可保证该句柄存在（MonoGame issue #5089）。
             var gdm = new GraphicsDeviceManager(_game) { GraphicsProfile = GraphicsProfile.HiDef };
             gdm.ApplyChanges();
             _graphicsDevice = gdm.GraphicsDevice;
@@ -75,6 +75,8 @@ public sealed class GraphicsDeviceFixture : IDisposable
 
     public GraphicsDeviceFixture()
     {
+        // 软件渲染环境变量须在 SDL 加载 GL 之前写入，故在启动设备线程前强制设置。
+        SoftwareRendering.Force();
         _thread = new Thread(RunLoop) { Name = "GraphicsDeviceFixture", IsBackground = true };
         _thread.Start();
         _initialized.Wait();
@@ -127,7 +129,7 @@ public sealed class GraphicsDeviceFixture : IDisposable
     public T Run<T>(Func<T> func)
     {
         T result = default!;
-        // 必须写成语句块 lambda：() => result = func() 是带有返回值的表达式 lambda，
+        // 必须写成语句块 lambda，因为 () => result = func() 是带有返回值的表达式 lambda，
         // 可转换为 Func<T>，重载解析会把它绑定回 Run<T> 自身，造成无限递归。
         Run(() =>
         {

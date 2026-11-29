@@ -4,10 +4,10 @@ using OpenSolarMax.Game;
 using OpenSolarMax.Game.Audio;
 using FmodStudioSystem = FMOD.Studio.System;
 
-namespace OpenSolarMax.Game.Fixtures;
+namespace OpenSolarMax.Game.TestFixtures;
 
 /// <summary>
-/// <see cref="IGameServices"/> 的测试实现：设备来自测试夹具，
+/// <see cref="IGameServices"/> 的测试实现，设备来自测试夹具，
 /// FMOD 使用 nosound 输出，目录由测试注入。
 /// </summary>
 public sealed class TestGameServices : IGameServices, IDisposable
@@ -48,7 +48,7 @@ public sealed class TestGameServices : IGameServices, IDisposable
                 ),
                 "initialize"
             );
-            // 实测：对 Studio 的核心系统在 initialize 之前调用 setOutput 返回 ERR_INVALID_HANDLE，
+            // 实测表明，对 Studio 的核心系统在 initialize 之前调用 setOutput 返回 ERR_INVALID_HANDLE，
             // 故先初始化（默认输出），再切换为 nosound
             Check(fmodSystem.getCoreSystem(out var coreSystem), "getCoreSystem");
             Check(coreSystem.setOutput(FMOD.OUTPUTTYPE.NOSOUND), "setOutput(NOSOUND)");

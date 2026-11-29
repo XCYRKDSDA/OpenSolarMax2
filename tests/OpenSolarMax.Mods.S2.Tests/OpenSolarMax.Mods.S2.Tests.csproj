@@ -17,5 +17,7 @@
     <ProjectReference Include="..\..\src\OpenSolarMax.Mods.S2\OpenSolarMax.Mods.S2.csproj" />
     <ProjectReference Include="..\..\src\OpenSolarMax.Mods.Common\OpenSolarMax.Mods.Common.csproj" />
     <ProjectReference Include="..\..\src\OpenSolarMax.Game\OpenSolarMax.Game.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.TestFixtures\OpenSolarMax.TestFixtures.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.Mods.TestFixtures\OpenSolarMax.Mods.TestFixtures.csproj" />
   </ItemGroup>
 </Project>

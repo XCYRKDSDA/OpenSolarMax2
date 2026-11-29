@@ -1,10 +1,10 @@
 using OpenSolarMax.Game;
 using Zio;
 
-namespace OpenSolarMax.Game.Fixtures;
+namespace OpenSolarMax.Game.TestFixtures;
 
 /// <summary>
-/// <see cref="IFolders"/> 的测试实现：四类目录由测试直接给定（如 MemoryFileSystem）。
+/// <see cref="IFolders"/> 的测试实现，四类目录由测试直接给定（如 MemoryFileSystem）。
 /// </summary>
 public sealed class TestFolders(
     IFileSystem content,

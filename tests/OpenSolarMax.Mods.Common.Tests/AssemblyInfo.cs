@@ -1,4 +1,4 @@
-using OpenSolarMax.Game.Fixtures;
+using OpenSolarMax.Game.TestFixtures;
 using Xunit;
 using Xunit.v3;
 

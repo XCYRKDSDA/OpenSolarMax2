@@ -10,13 +10,14 @@
 using Microsoft.Xna.Framework;
 using OpenSolarMax.Mods.S2.Components;
 using OpenSolarMax.Mods.S2.Utils;
+using OpenSolarMax.TestFixtures;
 
 namespace OpenSolarMax.Mods.S2.Tests;
 
 public class RevolutionRelativeTransformTests
 {
     /// <summary>
-    /// 位置用例：圆轨道 / 椭圆轨道 / 带朝向轨道，分别覆盖若干相位。期望位置是按规格手工推导的字面数值。
+    /// 位置用例覆盖圆轨道 / 椭圆轨道 / 带朝向轨道，分别覆盖若干相位。期望位置是按规格手工推导的字面数值。
     /// </summary>
     public static TheoryData<string, RevolutionOrbit, RevolutionState, Vector3> PositionCases =>
         new()
@@ -80,7 +81,7 @@ public class RevolutionRelativeTransformTests
         };
 
     /// <summary>
-    /// 朝向用例：圆形轨道，包含单位朝向与带朝向两种，分别覆盖若干相位。期望朝向是按规格手工推导的字面数值。
+    /// 朝向用例覆盖圆形轨道，包含单位朝向与带朝向两种，分别覆盖若干相位。期望朝向是按规格手工推导的字面数值。
     /// </summary>
     public static TheoryData<
         string,
@@ -118,29 +119,6 @@ public class RevolutionRelativeTransformTests
     // 用例数值量级不超过 5，单精度舍入偏差大致处于 1e-6 量级，容差设为 1e-4 以留出充分裕量。
     private const float Tolerance = 1e-4f;
 
-    /// <summary>
-    /// 在容差内断言两个三维向量相等，逐个分量比较。
-    /// </summary>
-    private static void AssertEqual(Vector3 expected, Vector3 actual)
-    {
-        Assert.Equal(expected.X, actual.X, Tolerance);
-        Assert.Equal(expected.Y, actual.Y, Tolerance);
-        Assert.Equal(expected.Z, actual.Z, Tolerance);
-    }
-
-    /// <summary>
-    /// 在容差内断言两个四元数表示同一旋转。四元数与其相反数表示同一旋转，首先统一符号再逐个分量比较。
-    /// </summary>
-    private static void AssertEqual(Quaternion expected, Quaternion actual)
-    {
-        if (Quaternion.Dot(expected, actual) < 0)
-            actual = Quaternion.Negate(actual);
-        Assert.Equal(expected.X, actual.X, Tolerance);
-        Assert.Equal(expected.Y, actual.Y, Tolerance);
-        Assert.Equal(expected.Z, actual.Z, Tolerance);
-        Assert.Equal(expected.W, actual.W, Tolerance);
-    }
-
     [Theory]
     [MemberData(nameof(PositionCases))]
     public void 计算轨道上的位置(
@@ -150,12 +128,12 @@ public class RevolutionRelativeTransformTests
         Vector3 expected
     )
     {
-        // 数据准备：轨道、公转相位与按规格预先推导的期望位置均由用例数据提供。
-        // 执行被测功能：调用 CalculateTransform 计算实体相对轨道中心的位姿。
+        // 数据准备阶段，轨道、公转相位与按规格预先推导的期望位置均由用例数据提供。
+        // 执行被测功能，调用 CalculateTransform 计算实体相对轨道中心的位姿。
         var result = RevolutionUtils.CalculateTransform(orbit, state);
 
-        // 断言：计算得到的位置与期望位置在容差内一致。
-        AssertEqual(expected, result.Translation);
+        // 断言计算得到的位置与期望位置在容差内一致。
+        MathAssert.Equal(expected, result.Translation, Tolerance);
     }
 
     [Theory]
@@ -167,11 +145,11 @@ public class RevolutionRelativeTransformTests
         Quaternion expected
     )
     {
-        // 数据准备：圆形轨道、公转相位与按规格预先推导的期望朝向均由用例数据提供。
-        // 执行被测功能：调用 CalculateTransform 计算实体相对轨道中心的位姿。
+        // 数据准备阶段，圆形轨道、公转相位与按规格预先推导的期望朝向均由用例数据提供。
+        // 执行被测功能，调用 CalculateTransform 计算实体相对轨道中心的位姿。
         var result = RevolutionUtils.CalculateTransform(orbit, state);
 
-        // 断言：计算得到的朝向与期望朝向在容差内表示同一旋转。
-        AssertEqual(expected, result.Rotation);
+        // 断言计算得到的朝向与期望朝向在容差内表示同一旋转。
+        MathAssert.Equal(expected, result.Rotation, Tolerance);
     }
 }

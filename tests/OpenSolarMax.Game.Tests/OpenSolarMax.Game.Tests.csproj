@@ -19,6 +19,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.1" />
     <ProjectReference Include="..\..\src\OpenSolarMax.Game\OpenSolarMax.Game.csproj" />
-    <ProjectReference Include="..\OpenSolarMax.Game.Fixtures\OpenSolarMax.Game.Fixtures.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.TestFixtures\OpenSolarMax.TestFixtures.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.Game.TestFixtures\OpenSolarMax.Game.TestFixtures.csproj" />
   </ItemGroup>
 </Project>

@@ -8,12 +8,10 @@
 // - 跳过没有清单文件的子目录。
 // - preview、background、content、levels 等可缺省字段缺席时按约定默认名解析。
 
-using System.Reflection;
 using System.Text.Json;
-using OpenSolarMax.Game.Fixtures;
 using OpenSolarMax.Game.Sessions;
-using Xunit.Sdk;
-using Xunit.v3;
+using OpenSolarMax.Game.TestFixtures;
+using OpenSolarMax.TestFixtures;
 using Zio;
 using Zio.FileSystems;
 
@@ -44,7 +42,7 @@ public class LevelModScanningTests(GraphicsDeviceFixture deviceFixture)
     );
 
     /// <summary>
-    /// 一个用例的期望结果：期望通过 Mods 读到的关卡模组列表。
+    /// 一个用例的期望结果是期望通过 Mods 读到的关卡模组列表。
     /// </summary>
     private sealed record ExpectedOutcome(List<ExpectedMod> Mods);
 
@@ -68,7 +66,7 @@ public class LevelModScanningTests(GraphicsDeviceFixture deviceFixture)
         );
 
     /// <summary>
-    /// 计算用例文件夹的路径：输出目录下的 TestData/LevelModScanningTests/&lt;用例名&gt;。
+    /// 计算用例文件夹的路径，即输出目录下的 TestData/LevelModScanningTests/&lt;用例名&gt;。
     /// </summary>
     private static string CaseDirectory(string caseName) =>
         Path.Combine(AppContext.BaseDirectory, "TestData", nameof(LevelModScanningTests), caseName);
@@ -84,78 +82,53 @@ public class LevelModScanningTests(GraphicsDeviceFixture deviceFixture)
 
     private TestGameServices CreateServices(IFolders folders) => new(deviceFixture, folders);
 
-    /// <summary>
-    /// 为数据驱动测试枚举用例文件夹。按测试类名定位输出目录下的 TestData/&lt;类名&gt;/，
-    /// 把每个子文件夹的名称作为一个用例参数返回。
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    private sealed class TestCaseFoldersAttribute : DataAttribute
-    {
-        public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(
-            MethodInfo testMethod,
-            DisposalTracker disposalTracker
-        )
-        {
-            var className = testMethod.DeclaringType!.Name;
-            var root = Path.Combine(AppContext.BaseDirectory, "TestData", className);
-            IReadOnlyCollection<ITheoryDataRow> rows = Directory
-                .EnumerateDirectories(root)
-                .OrderBy(d => d, StringComparer.Ordinal)
-                .Select(d => (ITheoryDataRow)new TheoryDataRow(Path.GetFileName(d)))
-                .ToList();
-            return ValueTask.FromResult(rows);
-        }
-
-        public override bool SupportsDiscoveryEnumeration() => true;
-    }
-
     [Theory]
     [TestCaseFolders]
     public void 构造GameSession时扫描模组目录并读取清单(string caseName)
     {
-        // 数据准备：定位用例文件夹，读取期望结果，把三个模组根目录组装成文件夹夹具并创建游戏服务。
+        // 数据准备阶段，定位用例文件夹，读取期望结果，把三个模组根目录组装成文件夹夹具并创建游戏服务。
         var caseDir = CaseDirectory(caseName);
         var expected = LoadExpected(caseDir);
         var folders = CreateFoldersFromCase(caseDir);
         using var services = CreateServices(folders);
 
-        // 执行被测功能：构造 GameSession，触发模组目录扫描与清单读取。
+        // 执行被测功能，构造 GameSession，触发模组目录扫描与清单读取。
         using var session = new GameSession(services);
-        // 断言：扫描得到的关卡模组数量与期望一致。
+        // 断言扫描得到的关卡模组数量与期望一致。
         Assert.Equal(expected.Mods.Count, session.Mods.Count);
         foreach (var (want, got) in expected.Mods.Zip(session.Mods))
         {
-            // 断言：模组全名与期望一致。
+            // 断言模组全名与期望一致。
             if (want.FullName is not null)
                 Assert.Equal(want.FullName, got.FullName);
-            // 断言：模组短名与期望一致。
+            // 断言模组短名与期望一致。
             if (want.ShortName is not null)
                 Assert.Equal(want.ShortName, got.ShortName);
-            // 断言：作者与期望一致。
+            // 断言作者与期望一致。
             if (want.Author is not null)
                 Assert.Equal(want.Author, got.Author);
-            // 断言：版本与期望一致。
+            // 断言版本与期望一致。
             if (want.Version is not null)
                 Assert.Equal(want.Version, got.Version);
-            // 断言：描述与期望一致。
+            // 断言描述与期望一致。
             if (want.Description is not null)
                 Assert.Equal(want.Description, got.Description);
-            // 断言：链接与期望一致。
+            // 断言链接与期望一致。
             if (want.Link is not null)
                 Assert.Equal(want.Link, got.Link);
-            // 断言：音乐与期望一致。
+            // 断言音乐与期望一致。
             if (want.Music is not null)
                 Assert.Equal(want.Music, got.Music);
-            // 断言：预览图名称与期望一致。
+            // 断言预览图名称与期望一致。
             if (want.Preview is not null)
                 Assert.Equal(want.Preview, got.Preview?.Name);
-            // 断言：背景图名称与期望一致。
+            // 断言背景图名称与期望一致。
             if (want.Background is not null)
                 Assert.Equal(want.Background, got.Background?.Name);
-            // 断言：内容目录名称与期望一致。
+            // 断言内容目录名称与期望一致。
             if (want.Content is not null)
                 Assert.Equal(want.Content, got.Content?.Name);
-            // 断言：关卡目录名称与期望一致。
+            // 断言关卡目录名称与期望一致。
             if (want.Levels is not null)
                 Assert.Equal(want.Levels, got.Levels.Name);
         }

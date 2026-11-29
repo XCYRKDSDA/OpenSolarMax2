@@ -1,7 +1,7 @@
 // 系统拓扑排序
 //
 // 模组用特性声明系统的阶段（Update / LateUpdate / Reactive）、组件读写、显式先后与优先级。
-// SystemsTopology 把这些声明烘焙成有序的系统集合，供执行框架按序运行。
+// SystemsTopology 把这些声明烘焙成有序的系统集合，以便执行框架按序运行。
 //
 // - 显式 ExecuteBefore / ExecuteAfter 决定系统先后。
 // - 同一组件的写者先于读者（ReadPrev 先于 Tick/Calc，ReadCurr 后于 Tick/Calc）。
@@ -11,29 +11,20 @@
 // - 系统顺序约束成环时拒绝排序。
 // - 系统声明非法时拒绝排序。
 
-using System.Collections.Immutable;
-using System.Reflection;
-using System.Runtime.Loader;
-using Arch.Core;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.Xna.Framework;
-using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
-using Scriban;
 
 namespace OpenSolarMax.Ecs.Tests;
 
 public class SystemTopologyTests
 {
     /// <summary>
-    /// 一个桩系统的声明数据：名字、接口名、特性片段列表。
+    /// 一个桩系统的声明数据包含名字、接口名与特性片段列表。
     /// 接口与特性各自独立给出；特性片段是不带方括号的源码文本，例如 Update、Tick(typeof(C1))。
     /// </summary>
     public sealed record SystemSpec(string Name, string Interface, string[] Attributes);
 
     /// <summary>
-    /// 期望的排序结果：四个有序数组分别对应 Update、LateUpdate1、LateUpdate2、Reactive，缺省为空。
+    /// 期望的排序结果由四个有序数组分别对应 Update、LateUpdate1、LateUpdate2、Reactive，缺省为空。
     /// </summary>
     public sealed record ExpectedOrder(
         string[]? Update = null,
@@ -43,7 +34,7 @@ public class SystemTopologyTests
     );
 
     /// <summary>
-    /// 排序用例：一组系统声明 + 期望的排序结果。
+    /// 排序用例携带一组系统声明与期望的排序结果。
     /// </summary>
     public static TheoryData<string, SystemSpec[], ExpectedOrder> Cases =>
         new()
@@ -143,7 +134,7 @@ public class SystemTopologyTests
         };
 
     /// <summary>
-    /// 异常用例：一组非法的系统声明，烘焙排序时拒绝。
+    /// 异常用例提供一组非法的系统声明，烘焙排序时拒绝。
     /// </summary>
     public static TheoryData<string, SystemSpec[]> ExceptionCases =>
         new()
@@ -178,105 +169,22 @@ public class SystemTopologyTests
             },
         };
 
-    /// <summary>
-    /// 读取嵌入的 Scriban 模板文本。
-    /// </summary>
-    private static string LoadTemplate()
-    {
-        var assembly = typeof(SystemTopologyTests).Assembly;
-        using var stream = assembly.GetManifestResourceStream(
-            "OpenSolarMax.Ecs.Tests.Templates.TopologyCase.scriban-cs"
-        )!;
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
-    }
-
-    /// <summary>
-    /// 用 Scriban 模板把一组桩系统渲染成完整的 C# 源码：标记组件与各系统类。
-    /// 模板见 Templates/TopologyCase.scriban-cs，接口与特性按数据原样输出，方法体形状按接口决定。
-    /// </summary>
-    private static string RenderSource(SystemSpec[] systems)
-    {
-        var template = Template.Parse(LoadTemplate());
-        if (template.HasErrors)
-            throw new InvalidOperationException(string.Join("\n", template.Messages));
-        var model = systems.Select(s => new
-        {
-            name = s.Name,
-            @interface = s.Interface,
-            attributes = s.Attributes,
-        });
-        return template.Render(new { systems = model });
-    }
-
-    /// <summary>
-    /// 运行时编译桩系统源码成内存程序集，加载进可回收的 AssemblyLoadContext。
-    /// </summary>
-    private static Assembly CompileSystems(SystemSpec[] systems)
-    {
-        var tree = CSharpSyntaxTree.ParseText(
-            RenderSource(systems),
-            new CSharpParseOptions(LanguageVersion.Latest)
-        );
-        var runtimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        var references = new[]
-        {
-            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            MetadataReference.CreateFromFile(Path.Combine(runtimeDirectory, "System.Runtime.dll")),
-            MetadataReference.CreateFromFile(typeof(World).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(UpdateAttribute).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(GameTime).Assembly.Location),
-        };
-        var compilation = CSharpCompilation.Create(
-            "TopologyCase_" + Guid.NewGuid().ToString("N"),
-            [tree],
-            references,
-            new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                nullableContextOptions: NullableContextOptions.Disable
-            )
-        );
-        using var stream = new MemoryStream();
-        var result = compilation.Emit(stream);
-        if (!result.Success)
-            throw new InvalidOperationException(
-                string.Join(
-                    "\n",
-                    result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)
-                )
-            );
-        stream.Seek(0, SeekOrigin.Begin);
-        var context = new AssemblyLoadContext("TopologyCase", isCollectible: true);
-        return context.LoadFromStream(stream);
-    }
-
-    /// <summary>
-    /// 编译桩系统并取出其类型集合。
-    /// </summary>
-    private static ImmutableHashSet<Type> CompileSystemTypes(SystemSpec[] systems)
-    {
-        var assembly = CompileSystems(systems);
-        return systems
-            .Select(s => assembly.GetType("TopologyCase." + s.Name)!)
-            .ToImmutableHashSet();
-    }
-
     [Theory]
     [MemberData(nameof(Cases))]
     public void 按声明排序系统(string caseName, SystemSpec[] systems, ExpectedOrder expected)
     {
-        // 数据准备：用例数据提供一组桩系统声明与期望排序结果；先把桩系统渲染并编译成类型集合。
-        var types = CompileSystemTypes(systems);
-        // 执行被测功能：调用 SystemsTopology.BakeSortedSystemTypes 对系统类型集合做拓扑排序。
+        // 数据准备阶段，用例数据提供一组桩系统声明与期望排序结果；先把桩系统渲染并编译成类型集合。
+        var types = StubSystemCompiler.CompileSystemTypes(systems);
+        // 执行被测功能，调用 SystemsTopology.BakeSortedSystemTypes 对系统类型集合做拓扑排序。
         var sorted = SystemsTopology.BakeSortedSystemTypes(types);
 
-        // 断言：积分阶段的系统顺序与期望一致。
+        // 断言积分阶段的系统顺序与期望一致。
         Assert.Equal(expected.Update ?? [], sorted.UpdateSystems.Select(t => t.Name));
-        // 断言：随动第一阶段的系统顺序与期望一致。
+        // 断言随动第一阶段的系统顺序与期望一致。
         Assert.Equal(expected.LateUpdate1 ?? [], sorted.LateUpdate1Systems.Select(t => t.Name));
-        // 断言：随动第二阶段的系统顺序与期望一致。
+        // 断言随动第二阶段的系统顺序与期望一致。
         Assert.Equal(expected.LateUpdate2 ?? [], sorted.LateUpdate2Systems.Select(t => t.Name));
-        // 断言：响应式系统的归类与期望一致。
+        // 断言响应式系统的归类与期望一致。
         Assert.Equal(expected.Reactive ?? [], sorted.ReactiveSystems.Select(t => t.Name));
     }
 
@@ -284,10 +192,10 @@ public class SystemTopologyTests
     [MemberData(nameof(ExceptionCases))]
     public void 拒绝非法的系统声明(string caseName, SystemSpec[] systems)
     {
-        // 数据准备：用例数据提供一组非法的桩系统声明；先把桩系统渲染并编译成类型集合。
-        var types = CompileSystemTypes(systems);
-        // 执行被测功能：对非法声明的类型集合调用拓扑排序。
-        // 断言：排序过程抛出异常，拒绝非法的系统声明。
+        // 数据准备阶段，用例数据提供一组非法的桩系统声明；先把桩系统渲染并编译成类型集合。
+        var types = StubSystemCompiler.CompileSystemTypes(systems);
+        // 执行被测功能，对非法声明的类型集合调用拓扑排序。
+        // 断言排序过程抛出异常，拒绝非法的系统声明。
         Assert.ThrowsAny<Exception>(() => SystemsTopology.BakeSortedSystemTypes(types));
     }
 }
