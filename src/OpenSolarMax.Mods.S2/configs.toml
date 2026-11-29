@@ -73,6 +73,13 @@ offset = -8
 inner_factor = 1.0
 alpha = 0.5
 
+[systems.visualization.attack_range_ring]
+thickness = 2
+alpha = 0.5
+color = "white"
+dash.count = 128 # 圆环一周的「实线＋间隙」周期数，段长随缩放伸缩
+dash.fill = 0.5  # 每个周期中实线所占比例
+
 # 概念构造相关
 
 [applier.celestial_body]
