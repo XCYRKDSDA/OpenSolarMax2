@@ -1,7 +1,9 @@
 using Arch.Core;
 using Arch.System;
 using Arch.System.SourceGenerator;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Mods.Common.Components;
 using Fmod3DAttributes = FMOD.ATTRIBUTES_3D;
 using FmodSystem = FMOD.Studio.System;

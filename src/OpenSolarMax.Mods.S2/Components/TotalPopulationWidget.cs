@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 using Myra.Graphics2D.UI;
 using Myra.Graphics2D.UI.Styles;
 using Nine.Assets;
-using OpenSolarMax.Game.Modding.Configuration;
+using OpenSolarMax.Ecs.Configuration;
 using OpenSolarMax.Game.Modding.UI;
 
 namespace OpenSolarMax.Mods.S2.Components;

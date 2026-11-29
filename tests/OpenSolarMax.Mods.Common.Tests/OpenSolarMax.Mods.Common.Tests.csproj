@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>OpenSolarMax.Mods.Common.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+    <ProjectReference Include="..\..\src\OpenSolarMax.Mods.Common\OpenSolarMax.Mods.Common.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.Game.TestFixtures\OpenSolarMax.Game.TestFixtures.csproj" />
+    <ProjectReference Include="..\OpenSolarMax.TestFixtures\OpenSolarMax.TestFixtures.csproj" />
+  </ItemGroup>
+</Project>

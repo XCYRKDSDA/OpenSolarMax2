@@ -5,16 +5,17 @@ using CsToml.Extensions.Configuration;
 using Microsoft.Extensions.Configuration;
 using Myra.Graphics2D.UI;
 using Nine.Assets;
-using OpenSolarMax.Game.Modding.Concept;
-using OpenSolarMax.Game.Modding.Declaration;
-using OpenSolarMax.Game.Modding.ECS;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Concept;
+using OpenSolarMax.Ecs.Declaration;
+using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding.UI;
 using Zio;
 using Zio.FileSystems;
 
 namespace OpenSolarMax.Game.Modding;
 
-internal record ConceptRelatedTypes(Type? Definition, Type? Description, Type? Applier);
+public record ConceptRelatedTypes(Type? Definition, Type? Description, Type? Applier);
 
 /// <param name="ContentFileSystems">模组中提供资产的所有文件系统</param>
 /// <param name="Configs">模组中提供的参数配置文件</param>
@@ -23,7 +24,7 @@ internal record ConceptRelatedTypes(Type? Definition, Type? Description, Type? A
 /// <param name="DeclarationSchemaInfos">模组提供的所有配置类型，按照<see cref="SchemaNameAttribute"/>索引</param>
 /// <param name="GameplayBehaviorsInfo">游玩时的行为信息</param>
 /// <param name="PreviewBehaviorsInfo">预览时的行为信息</param>
-internal record BehaviorMod(
+public record BehaviorMod(
     BehaviorModInfo Info,
     ImmutableArray<IFileSystem> ContentFileSystems,
     IConfigurationRoot? Configs,
@@ -290,10 +291,16 @@ internal record BehaviorMod(
             if ((GetBehaviorTypeScene(type) & scene) == 0)
                 continue;
 
-            if (type.GetCustomAttribute<SimulateSystemAttribute>() is not null)
-                systemTypes.Simulate.Add(type);
+            var isSimulate = type.GetCustomAttribute<SimulateSystemAttribute>() is not null;
+            var isRender = type.GetCustomAttribute<RenderSystemAttribute>() is not null;
+            if (!isSimulate && !isRender)
+                throw new Exception(
+                    $"System {type} must declare SimulateSystemAttribute or RenderSystemAttribute."
+                );
 
-            if (type.GetCustomAttribute<RenderSystemAttribute>() is not null)
+            if (isSimulate)
+                systemTypes.Simulate.Add(type);
+            if (isRender)
                 systemTypes.Render.Add(type);
         }
 

@@ -3,9 +3,11 @@ using Arch.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Xna.Framework;
 using OneOf;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Concept;
+using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
-using OpenSolarMax.Game.Modding.Concept;
-using OpenSolarMax.Game.Modding.Configuration;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.S2.Components;
 

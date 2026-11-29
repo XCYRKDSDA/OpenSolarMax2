@@ -4,9 +4,11 @@ using Microsoft.Extensions.Configuration;
 using Nine.Assets;
 using Nine.Graphics;
 using OneOf;
+using OpenSolarMax.Ecs;
+using OpenSolarMax.Ecs.Concept;
+using OpenSolarMax.Ecs.Configuration;
+using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
-using OpenSolarMax.Game.Modding.Concept;
-using OpenSolarMax.Game.Modding.Configuration;
 
 namespace OpenSolarMax.Mods.S2.Concepts;
 

@@ -5,7 +5,7 @@ using Myra.Graphics2D;
 using Myra.Graphics2D.Brushes;
 using Myra.Graphics2D.UI;
 using Nine.Assets;
-using OpenSolarMax.Game.Modding.Configuration;
+using OpenSolarMax.Ecs.Configuration;
 using OpenSolarMax.Game.Modding.UI;
 
 namespace OpenSolarMax.Mods.S2.Components;
