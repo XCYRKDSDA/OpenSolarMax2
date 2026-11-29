@@ -15,6 +15,7 @@
     <Project Path="tests/OpenSolarMax.Ecs.Tests/OpenSolarMax.Ecs.Tests.csproj" />
     <Project Path="tests/OpenSolarMax.Game.Fixtures/OpenSolarMax.Game.Fixtures.csproj" />
     <Project Path="tests/OpenSolarMax.Game.Tests/OpenSolarMax.Game.Tests.csproj" />
+    <Project Path="tests/OpenSolarMax.Mods.Common.Tests/OpenSolarMax.Mods.Common.Tests.csproj" />
     <Project Path="tests/OpenSolarMax.Mods.S2.Tests/OpenSolarMax.Mods.S2.Tests.csproj" />
   </Folder>
 </Solution>
