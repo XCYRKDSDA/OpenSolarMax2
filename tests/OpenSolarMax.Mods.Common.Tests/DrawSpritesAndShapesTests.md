@@ -8,7 +8,7 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 - 精灵四边形尺寸由 Size 与 VirtualFrame 的比值、Scale 与 SpriteScaling 决定。
 - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 - 精灵只绘制 Bounds 选取的纹理子区域。
-- 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Alpha 与 Opacity。
+- 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
 - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
 - Billboard 把三维旋转投影到二维平面后再绘制。
 - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
