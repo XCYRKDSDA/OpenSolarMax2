@@ -7,6 +7,7 @@
 // - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
 // - 绘制由具备 Projection 组件的相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
 // - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸与描边厚度。
+// - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 // - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
 // - 填充颜色来自 Shape.Fill，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
 
@@ -153,6 +154,45 @@ public class DrawScreenShapesTests
                     }
                 )
             },
+            {
+                "绘制圆弧",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0, MathF.PI / 2),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    }
+                )
+            },
+            {
+                "绘制线段",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Line(-10, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    }
+                )
+            },
+            {
+                "绘制矩形",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(new Vector2(-8, -8), new Vector2(16, 16)),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    }
+                )
+            },
         };
 
     [Theory]
@@ -171,6 +211,41 @@ public class DrawScreenShapesTests
 
             // 断言整幅像素与人工审核的黄金参考图一致。
             _golden.CompareOrGenerate(pixels, caseName);
+        });
+    }
+
+    [Fact]
+    public void 匹配屏幕文本渲染图像()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，白色文本「SolarMax」，字号 10，左上对齐，屏幕原点 (4, 24) 使整串字形落在画面内。
+            var fontBytes = File.ReadAllBytes(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "TestData",
+                    nameof(DrawScreenShapesTests),
+                    "Downlink.ttf"
+                )
+            );
+            var font = new ShapeFont(fontBytes);
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc);
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(4, 24) },
+                new Shape
+                {
+                    Geometry = new Shape.Text(Vector2.Zero, "SolarMax", 10, font),
+                    Fill = Color.White,
+                }
+            );
+
+            // 执行被测功能，绘制一帧并获取像素。
+            var pixels = Render(world);
+
+            // 断言整幅像素与人工审核的黄金参考图一致。
+            _golden.CompareOrGenerate(pixels, nameof(匹配屏幕文本渲染图像));
         });
     }
 

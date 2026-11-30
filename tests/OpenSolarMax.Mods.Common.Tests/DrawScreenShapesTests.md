@@ -7,6 +7,7 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
 - 绘制由具备 Projection 组件的相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
 - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸与描边厚度。
+- Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
 - 填充颜色来自 Shape.Fill，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
 
@@ -29,6 +30,10 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 | 按屏幕坐标与局部偏移放置形状 | 原点 (40, 24)，圆心局部偏移 (8, 0)，半径 6，白色填充 | 圆心落在屏幕 (48, 24) | ![](TestData/DrawScreenShapesTests/按屏幕坐标与局部偏移放置形状.png) |
 | 围绕原点旋转形状 | 原点 (32, 32)，旋转 π/4，椭圆中心局部偏移 (12, 0)，半径 8 与 3，白色填充 | 椭圆中心移动到原点右下方，长轴朝右下方倾斜 45° | ![](TestData/DrawScreenShapesTests/围绕原点旋转形状.png) |
 | 按缩放调整几何与描边尺寸 | 原点 (32, 32)，半径 8，透明填充，白色描边厚 4，居中对齐，缩放 2 | 居中白环，外半径 20、内半径 12 | ![](TestData/DrawScreenShapesTests/按缩放调整几何与描边尺寸.png) |
+| 绘制圆弧 | 原点 (32, 32)，圆弧半径 10，起始角 0，扫过 π/2，白色描边厚 2 | 以屏幕 (32, 32) 为圆心的四分之一圆弧 | ![](TestData/DrawScreenShapesTests/绘制圆弧.png) |
+| 绘制线段 | 原点 (32, 32)，线段局部坐标 -10 到 10，白色描边厚 2 | 水平线段居中于屏幕 (32, 32) | ![](TestData/DrawScreenShapesTests/绘制线段.png) |
+| 绘制矩形 | 原点 (32, 32)，16×16 矩形居中摆放，白色描边厚 2 | 居中的正方形轮廓 | ![](TestData/DrawScreenShapesTests/绘制矩形.png) |
+| 匹配屏幕文本渲染图像 | 屏幕原点 (4, 24)，文本「SolarMax」字号 10，左上对齐，白色填充 | 文本正向显示于画面内 | ![](TestData/DrawScreenShapesTests/匹配屏幕文本渲染图像.png) |
 
 ### 单点探针
 
