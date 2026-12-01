@@ -34,14 +34,14 @@ jobs:
       # 构建时复用还原产物，发布与测试复用构建产物
       - name: 构建
         run: |
-          dotnet build OpenSolarMax.slnx --no-restore
-          dotnet publish src/OpenSolarMax.Mods.Common/OpenSolarMax.Mods.Common.csproj --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.Common
-          dotnet publish src/OpenSolarMax.Mods.S2/OpenSolarMax.Mods.S2.csproj --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.S2
+          dotnet build OpenSolarMax.slnx -c Release --no-restore
+          dotnet publish src/OpenSolarMax.Mods.Common/OpenSolarMax.Mods.Common.csproj -c Release --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.Common
+          dotnet publish src/OpenSolarMax.Mods.S2/OpenSolarMax.Mods.S2.csproj -c Release --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.S2
 
       # runner 无显示服务器，用 xvfb-run 提供虚拟显示
       - name: 测试
         run: |
-          xvfb-run -a dotnet test --project tests/OpenSolarMax.Ecs.Tests/OpenSolarMax.Ecs.Tests.csproj --no-build --no-restore
-          xvfb-run -a dotnet test --project tests/OpenSolarMax.Game.Tests/OpenSolarMax.Game.Tests.csproj --no-build --no-restore
-          xvfb-run -a dotnet test --project tests/OpenSolarMax.Mods.Common.Tests/OpenSolarMax.Mods.Common.Tests.csproj --no-build --no-restore
-          xvfb-run -a dotnet test --project tests/OpenSolarMax.Mods.S2.Tests/OpenSolarMax.Mods.S2.Tests.csproj --no-build --no-restore
+          xvfb-run -a dotnet test --project tests/OpenSolarMax.Ecs.Tests/OpenSolarMax.Ecs.Tests.csproj -c Release --no-build --no-restore
+          xvfb-run -a dotnet test --project tests/OpenSolarMax.Game.Tests/OpenSolarMax.Game.Tests.csproj -c Release --no-build --no-restore
+          xvfb-run -a dotnet test --project tests/OpenSolarMax.Mods.Common.Tests/OpenSolarMax.Mods.Common.Tests.csproj -c Release --no-build --no-restore
+          xvfb-run -a dotnet test --project tests/OpenSolarMax.Mods.S2.Tests/OpenSolarMax.Mods.S2.Tests.csproj -c Release --no-build --no-restore
