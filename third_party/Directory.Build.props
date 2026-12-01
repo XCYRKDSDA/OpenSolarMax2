@@ -1,0 +1,6 @@
+<Project>
+  <!-- 抑制第三方子模块的编译器警告 -->
+  <PropertyGroup>
+    <WarningLevel>0</WarningLevel>
+  </PropertyGroup>
+</Project>
