@@ -62,6 +62,8 @@ public struct Shape()
 
     public ThicknessAlignment BorderAlignment = ThicknessAlignment.Centered;
 
+    public DashStyle Dash = default;
+
     public float Alpha = 1.0f;
 
     public float Scale = 1.0f;

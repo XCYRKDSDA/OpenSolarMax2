@@ -9,7 +9,8 @@
 // - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸与描边厚度。
 // - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 // - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
-// - 填充颜色来自 Shape.Fill，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
+// - 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
+// - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 
 using Apos.Shapes;
 using Arch.Core;
@@ -190,6 +191,118 @@ public class DrawScreenShapesTests
                         Fill = Color.Transparent,
                         Border = Color.White,
                         BorderThickness = 2,
+                    }
+                )
+            },
+            {
+                "绘制虚线圆环",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制虚线圆弧",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0, MathF.PI / 2),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(3, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制虚线线段",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Line(-10, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(4, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制虚线椭圆",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Ellipse(Vector2.Zero, 12, 6),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制虚线矩形",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(new Vector2(-8, -8), new Vector2(16, 16)),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制段数加倍的虚线圆环",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(16, 0.5f),
+                    }
+                )
+            },
+            {
+                "绘制实线占四分之一的虚线圆环",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.25f),
+                    }
+                )
+            },
+            {
+                "绘制实线占四分之三的虚线圆环",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.75f),
                     }
                 )
             },

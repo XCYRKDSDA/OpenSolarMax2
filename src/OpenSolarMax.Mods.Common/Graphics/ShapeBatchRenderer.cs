@@ -85,7 +85,8 @@ internal static class ShapeBatchRenderer
         Gradient border,
         float borderThickness,
         float borderOffset,
-        Shape.ThicknessAlignment borderAlignment
+        Shape.ThicknessAlignment borderAlignment,
+        DashStyle dash
     )
     {
         var thickness = borderThickness * shapeScale;
@@ -103,7 +104,8 @@ internal static class ShapeBatchRenderer
             radius,
             fill,
             border,
-            thickness
+            thickness,
+            dash: dash
         );
     }
 
@@ -116,7 +118,8 @@ internal static class ShapeBatchRenderer
         Gradient border,
         float borderThickness,
         float borderOffset,
-        Shape.ThicknessAlignment borderAlignment
+        Shape.ThicknessAlignment borderAlignment,
+        DashStyle dash
     )
     {
         var thickness = borderThickness * shapeScale;
@@ -137,7 +140,8 @@ internal static class ShapeBatchRenderer
             arc.StartAngle + arc.SweepAngle,
             actualBorder,
             thickness / 2,
-            border
+            border,
+            dash: dash
         );
     }
 
@@ -147,13 +151,20 @@ internal static class ShapeBatchRenderer
         in Matrix localToScreen,
         float shapeScale,
         Gradient border,
-        float borderThickness
+        float borderThickness,
+        DashStyle dash
     )
     {
         var head = Vector2.Transform(new Vector2(line.StartX, 0), localToScreen);
         var tail = Vector2.Transform(new Vector2(line.EndX, 0), localToScreen);
 
-        batch.FillPath([head, tail], borderThickness * shapeScale / 2, border, cap: PathCap.Butt);
+        batch.FillPath(
+            [head, tail],
+            borderThickness * shapeScale / 2,
+            border,
+            cap: PathCap.Butt,
+            dash: dash
+        );
     }
 
     private static void DrawEllipse(
@@ -166,7 +177,8 @@ internal static class ShapeBatchRenderer
         Gradient border,
         float borderThickness,
         float borderOffset,
-        Shape.ThicknessAlignment borderAlignment
+        Shape.ThicknessAlignment borderAlignment,
+        DashStyle dash
     )
     {
         var thickness = borderThickness * shapeScale;
@@ -194,7 +206,8 @@ internal static class ShapeBatchRenderer
             fill,
             border,
             thickness,
-            rotation
+            rotation,
+            dash: dash
         );
     }
 
@@ -208,7 +221,8 @@ internal static class ShapeBatchRenderer
         Gradient border,
         float borderThickness,
         float borderOffset,
-        Shape.ThicknessAlignment borderAlignment
+        Shape.ThicknessAlignment borderAlignment,
+        DashStyle dash
     )
     {
         var thickness = borderThickness * shapeScale;
@@ -237,7 +251,8 @@ internal static class ShapeBatchRenderer
             border,
             thickness,
             default(CornerRadii),
-            rotation
+            rotation,
+            dash: dash
         );
     }
 
@@ -297,6 +312,7 @@ internal static class ShapeBatchRenderer
         var borderThickness = shape.BorderThickness;
         var borderOffset = shape.BorderOffset;
         var borderAlignment = shape.BorderAlignment;
+        var dash = shape.Dash;
 
         shape.Geometry.Switch(
             circle =>
@@ -310,7 +326,8 @@ internal static class ShapeBatchRenderer
                     border,
                     borderThickness,
                     borderOffset,
-                    borderAlignment
+                    borderAlignment,
+                    dash
                 ),
             arc =>
                 DrawArc(
@@ -322,9 +339,10 @@ internal static class ShapeBatchRenderer
                     border,
                     borderThickness,
                     borderOffset,
-                    borderAlignment
+                    borderAlignment,
+                    dash
                 ),
-            line => DrawLine(batch, in line, in matrix, shapeScale, border, borderThickness),
+            line => DrawLine(batch, in line, in matrix, shapeScale, border, borderThickness, dash),
             ellipse =>
                 DrawEllipse(
                     batch,
@@ -336,7 +354,8 @@ internal static class ShapeBatchRenderer
                     border,
                     borderThickness,
                     borderOffset,
-                    borderAlignment
+                    borderAlignment,
+                    dash
                 ),
             rect =>
                 DrawRectangle(
@@ -349,7 +368,8 @@ internal static class ShapeBatchRenderer
                     border,
                     borderThickness,
                     borderOffset,
-                    borderAlignment
+                    borderAlignment,
+                    dash
                 ),
             text =>
                 DrawText(

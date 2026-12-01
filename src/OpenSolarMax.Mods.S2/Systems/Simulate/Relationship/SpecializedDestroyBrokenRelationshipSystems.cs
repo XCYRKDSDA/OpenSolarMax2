@@ -93,6 +93,13 @@ public sealed class DestroyBrokenPointedEntityHoverGlowsSystem(EventRegistry reg
     : DestroyBrokenRelationshipsSystem<PointedEntityHoverGlow>(registry) { }
 
 /// <summary>
+/// 清理已损坏的被点选实体-攻击范围圆环关系。
+/// </summary>
+[SimulateSystem, RenderSystem, Reactive]
+public sealed class DestroyBrokenPointedEntityAttackRangeRingsSystem(EventRegistry registry)
+    : DestroyBrokenRelationshipsSystem<PointedEntityAttackRangeRing>(registry) { }
+
+/// <summary>
 /// 清理已损坏的天体-殖民环关系。
 /// </summary>
 [SimulateSystem, RenderSystem, Reactive]

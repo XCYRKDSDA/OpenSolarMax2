@@ -94,6 +94,13 @@ public sealed class IndexPointedEntityHoverGlowSystem(EventRegistry registry)
     : IndexRelationshipSystemBase<PointedEntityHoverGlow>(registry) { }
 
 /// <summary>
+/// 索引被点选实体与攻击范围圆环的关系，维护 AsPointedEntity、AsRing 和 AsView 索引组件。
+/// </summary>
+[SimulateSystem, RenderSystem, Reactive]
+public sealed class IndexPointedEntityAttackRangeRingSystem(EventRegistry registry)
+    : IndexRelationshipSystemBase<PointedEntityAttackRangeRing>(registry) { }
+
+/// <summary>
 /// 索引天体与殖民环的关系，维护 AsPlanet 和 AsRing 索引组件。
 /// </summary>
 [SimulateSystem, RenderSystem, Reactive]

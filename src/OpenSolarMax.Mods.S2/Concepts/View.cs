@@ -44,6 +44,7 @@ public abstract class ViewDefinition : IDefinition
             typeof(ManeuveringLineTarget.AsView),
             typeof(ViewCursor.AsView),
             typeof(PointedEntityHoverGlow.AsView),
+            typeof(PointedEntityAttackRangeRing.AsView),
             typeof(WorldToScreenProjection.AsView),
             typeof(FMOD.Studio.System),
             typeof(Viewport),

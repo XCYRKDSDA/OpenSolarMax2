@@ -56,6 +56,7 @@ public abstract class CelestialBodyDefinition : IDefinition
             typeof(PlanetManeuveringLineSource.AsPlanet),
             typeof(ManeuveringLineTarget.AsTarget),
             typeof(PointedEntityHoverGlow.AsPointedEntity),
+            typeof(PointedEntityAttackRangeRing.AsPointedEntity),
             typeof(PlanetColonizationRing.AsPlanet),
             typeof(PlanetAnchoredShipsArc.AsPlanet),
             typeof(PlanetAnchoredShipsLabel.AsPlanet),
