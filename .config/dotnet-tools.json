@@ -2,13 +2,6 @@
   "version": 1,
   "isRoot": true,
   "tools": {
-    "dotnet-mgfxc": {
-      "version": "3.8.4.1",
-      "commands": [
-        "mgfxc"
-      ],
-      "rollForward": false
-    },
     "csharpier": {
       "version": "1.2.6",
       "commands": [
