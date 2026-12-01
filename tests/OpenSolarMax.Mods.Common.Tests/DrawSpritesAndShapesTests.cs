@@ -9,6 +9,7 @@
 // - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 // - 精灵只绘制 Bounds 选取的纹理子区域。
 // - 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
+// - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 // - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
 // - Billboard 把三维旋转投影到二维平面后再绘制。
 // - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
@@ -353,7 +354,8 @@ public class DrawSpritesAndShapesTests
     }
 
     /// <summary>
-    /// 形状像素匹配用例覆盖圆、圆缩放、圆环、圆弧、线段、椭圆、矩形。
+    /// 形状像素匹配用例覆盖圆、圆缩放、圆环、圆弧、线段、椭圆、矩形，
+    /// 各描边几何的虚线形态，以及圆环虚线段数与实线占比的参数效果。
     /// 这些是连续几何位姿，整幅画面与黄金参考图比对。
     /// </summary>
     public static TheoryData<string, ShapeCase> ShapeGoldenCases =>
@@ -449,6 +451,126 @@ public class DrawSpritesAndShapesTests
                         Fill = Color.Transparent,
                         Border = Color.White,
                         BorderThickness = 2,
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制虚线圆环",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制虚线圆弧",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0, MathF.PI / 2),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(3, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制虚线线段",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Line(-10, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(4, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制虚线椭圆",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Ellipse(Vector2.Zero, 12, 6),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制虚线矩形",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(Vector2.Zero, new Vector2(16, 16)),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制段数加倍的虚线圆环",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(16, 0.5f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制实线占四分之一的虚线圆环",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.25f),
+                        Billboard = false,
+                    },
+                    []
+                )
+            },
+            {
+                "绘制实线占四分之三的虚线圆环",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.75f),
                         Billboard = false,
                     },
                     []

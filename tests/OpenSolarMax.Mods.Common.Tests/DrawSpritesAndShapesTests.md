@@ -9,6 +9,7 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 - 精灵只绘制 Bounds 选取的纹理子区域。
 - 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
+- 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
 - Billboard 把三维旋转投影到二维平面后再绘制。
 - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
@@ -54,6 +55,14 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 | 绘制线段 | 线段从 -10 到 10、厚度 2 | 长 20、水平居中的白色线段 | ![](TestData/DrawSpritesAndShapesTests/绘制线段.png) |
 | 绘制椭圆 | 椭圆横向半径 12、纵向半径 6、厚度 2 | 横向的白色椭圆描边 | ![](TestData/DrawSpritesAndShapesTests/绘制椭圆.png) |
 | 绘制矩形 | 矩形尺寸 16×16、厚度 2 | 居中的 16×16 白色矩形描边 | ![](TestData/DrawSpritesAndShapesTests/绘制矩形.png) |
+| 绘制虚线圆环 | 圆环半径 10、厚度 2，虚线段数 8、实线占比 0.5 | 半径 10 的白色圆环描边呈虚线，8 段实线与间隔交替 | ![](TestData/DrawSpritesAndShapesTests/绘制虚线圆环.png) |
+| 绘制虚线圆弧 | 圆弧半径 10、厚度 2，起始角 0、扫掠 90°，虚线段数 3、实线占比 0.5 | 四分之一圆弧描边呈虚线，3 段实线与间隔交替 | ![](TestData/DrawSpritesAndShapesTests/绘制虚线圆弧.png) |
+| 绘制虚线线段 | 线段从 -10 到 10、厚度 2，虚线段数 4、实线占比 0.5 | 水平线段描边呈虚线，4 段实线与间隔交替 | ![](TestData/DrawSpritesAndShapesTests/绘制虚线线段.png) |
+| 绘制虚线椭圆 | 椭圆横向半径 12、纵向半径 6、厚度 2，虚线段数 8、实线占比 0.5 | 椭圆描边呈虚线，8 段实线与间隔交替 | ![](TestData/DrawSpritesAndShapesTests/绘制虚线椭圆.png) |
+| 绘制虚线矩形 | 矩形尺寸 16×16、厚度 2，虚线段数 8、实线占比 0.5 | 矩形描边呈虚线，8 段实线与间隔交替 | ![](TestData/DrawSpritesAndShapesTests/绘制虚线矩形.png) |
+| 绘制段数加倍的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 16、实线占比 0.5 | 圆环虚线段数增为 16，较段数 8 更细密 | ![](TestData/DrawSpritesAndShapesTests/绘制段数加倍的虚线圆环.png) |
+| 绘制实线占四分之一的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 8、实线占比 0.25 | 圆环虚线每周期实线占 1/4，实线短、间隔长 | ![](TestData/DrawSpritesAndShapesTests/绘制实线占四分之一的虚线圆环.png) |
+| 绘制实线占四分之三的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 8、实线占比 0.75 | 圆环虚线每周期实线占 3/4，实线长、间隔短 | ![](TestData/DrawSpritesAndShapesTests/绘制实线占四分之三的虚线圆环.png) |
 
 ### 像素匹配（文本与 billboard）
 
