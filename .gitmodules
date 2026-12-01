@@ -3,4 +3,4 @@
 	url = https://github.com/XCYRKDSDA/Nine.git
 [submodule "Third Party/Arch"]
 	path = third_party/Arch
-	url = git@github.com:XCYRKDSDA/Arch.git
+	url = https://github.com/XCYRKDSDA/Arch.git
