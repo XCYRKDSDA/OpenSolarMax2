@@ -16,8 +16,8 @@ jobs:
         with:
           submodules: recursive
 
-      # runner 已预装 .NET SDK，此步仅选定版本
-      - name: 固定 .NET SDK 版本
+      # 版本由 global.json 固定；此步确保所需 SDK 已安装，以防镜像未预装
+      - name: 确保 .NET SDK 已安装
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
