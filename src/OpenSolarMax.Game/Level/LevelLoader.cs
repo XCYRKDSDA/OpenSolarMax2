@@ -25,8 +25,6 @@ internal class LevelLoader(
 
         public JsonElement[] Entities { get; set; } = [];
 
-        public JsonElement Player { get; set; }
-
         public JsonElement? Configs { get; set; }
     }
 
