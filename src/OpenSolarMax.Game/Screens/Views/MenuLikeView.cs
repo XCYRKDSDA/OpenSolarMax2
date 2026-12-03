@@ -288,7 +288,7 @@ internal class MenuLikeView
         }
     }
 
-    private void ScrollViewerOnScrolled(object? sender, int delta)
+    private void ScrollViewerOnScrolled(object? sender, float delta)
     {
         var focus = _scrollViewer.Focus;
         if (double.IsNaN(focus.NormalizedOffset))
@@ -300,6 +300,7 @@ internal class MenuLikeView
             || (focus.Index == 0 && focus.NormalizedOffset < 0)
             || (focus.Index == _scrollViewer.Widgets.Count - 1 && focus.NormalizedOffset > 0);
 
+        // 先更新条目索引，使下方读取的背景纹理与当前位移对应
         ViewModel.PrimaryItemIndex = focus.Index;
         ViewModel.SecondaryItemIndex = primaryOnly
             ? null

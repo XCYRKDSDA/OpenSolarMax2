@@ -71,8 +71,8 @@ public sealed class CustomHorizontalScrollViewer : Container
     private Point _pressPoint;
     private Point _lastPointerPoint;
 
-    // 上次触发 Scrolled 事件时汇报的位移（int），用于计算差值
-    private int _lastReportedPosition;
+    // 上次触发 Scrolled 事件时汇报的位移（float），用于计算差值
+    private float _lastReportedPosition;
 
     // 拖动期间的导航条位移采样（Update 每帧记录一次），
     // 抬起时按窗口内首末样本估算结束拖动的速度
@@ -246,18 +246,17 @@ public sealed class CustomHorizontalScrollViewer : Container
         (int)MathF.Round(position, MidpointRounding.AwayFromZero);
 
     /// <summary>
-    /// 写入位移并刷新视觉；int 位移相对上次汇报值变化时触发 Scrolled，携带差值
+    /// 写入位移并刷新视觉；位移相对上次汇报值变化时触发 Scrolled，携带差值（单位：像素）
     /// </summary>
     private void ApplyScrollPosition(float position)
     {
         _scrollPosition = position;
         UpdateVisualStates();
 
-        var intPosition = RoundPosition(position);
-        if (intPosition == _lastReportedPosition)
+        if (position == _lastReportedPosition)
             return;
-        var delta = intPosition - _lastReportedPosition;
-        _lastReportedPosition = intPosition;
+        var delta = position - _lastReportedPosition;
+        _lastReportedPosition = position;
         Scrolled?.Invoke(this, delta);
     }
 
@@ -318,6 +317,7 @@ public sealed class CustomHorizontalScrollViewer : Container
     private int _navigationBarHeight = 160;
     private float _opacityDecay = 0.2f;
     private float _convergenceRate = 6f;
+    private float _settleSpeed = 1f;
     private int _clickThreshold = 5;
     private int _clickItemDistanceThreshold = 80;
     private TimeSpan _dragVelocitySampleWindow = TimeSpan.FromMilliseconds(100);
@@ -484,9 +484,10 @@ public sealed class CustomHorizontalScrollViewer : Container
     public event EventHandler<int>? Confirmed;
 
     /// <summary>
-    /// 导航条移动事件，携带相对上次触发时的位移变化量。未移动则不触发
+    /// 导航条移动事件，携带相对上次触发时的位移变化量（单位：像素，可含小数）。
+    /// 位移每次变化都触发，与是否跨过整像素无关；位移未变化时不触发
     /// </summary>
-    public event EventHandler<int>? Scrolled;
+    public event EventHandler<float>? Scrolled;
 
     /// <summary>
     /// 由外部每帧调用以驱动收敛动画；拖动中或已处于稳态时不做收敛计算。
@@ -506,15 +507,18 @@ public sealed class CustomHorizontalScrollViewer : Container
         if (deviation == 0)
             return;
 
-        // 偏差不足一像素时直接吸附到目标，保证精准收敛（稳态时条目精准居中）
-        if (MathF.Abs(deviation) < 1)
-        {
-            ApplyScrollPosition(target);
-            return;
-        }
-
         var dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        ApplyScrollPosition(_scrollPosition + _convergenceRate * deviation * dt);
+        var step = _convergenceRate * deviation * dt;
+
+        // 指数收敛的速度降到收尾速度以下后，改为匀速走完剩余偏差并在终点精确停下，
+        // 避免吸附造成的位置突变
+        var settleStep = _settleSpeed * dt;
+        if (MathF.Abs(step) < settleStep)
+            step = MathF.Sign(deviation) * settleStep;
+
+        ApplyScrollPosition(
+            MathF.Abs(step) >= MathF.Abs(deviation) ? target : _scrollPosition + step
+        );
     }
 
     #endregion
