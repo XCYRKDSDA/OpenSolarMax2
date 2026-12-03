@@ -71,8 +71,8 @@ public sealed class CustomHorizontalScrollViewer : Container
     private Point _pressPoint;
     private Point _lastPointerPoint;
 
-    // 上次触发 Scrolled 事件时汇报的位移（int），用于计算差值
-    private int _lastReportedPosition;
+    // 上次触发 Scrolled 事件时汇报的位移（float），用于计算差值
+    private float _lastReportedPosition;
 
     // 拖动期间的导航条位移采样（Update 每帧记录一次），
     // 抬起时按窗口内首末样本估算结束拖动的速度
@@ -246,18 +246,17 @@ public sealed class CustomHorizontalScrollViewer : Container
         (int)MathF.Round(position, MidpointRounding.AwayFromZero);
 
     /// <summary>
-    /// 写入位移并刷新视觉；int 位移相对上次汇报值变化时触发 Scrolled，携带差值
+    /// 写入位移并刷新视觉；位移相对上次汇报值变化时触发 Scrolled，携带差值（单位：像素）
     /// </summary>
     private void ApplyScrollPosition(float position)
     {
         _scrollPosition = position;
         UpdateVisualStates();
 
-        var intPosition = RoundPosition(position);
-        if (intPosition == _lastReportedPosition)
+        if (position == _lastReportedPosition)
             return;
-        var delta = intPosition - _lastReportedPosition;
-        _lastReportedPosition = intPosition;
+        var delta = position - _lastReportedPosition;
+        _lastReportedPosition = position;
         Scrolled?.Invoke(this, delta);
     }
 
@@ -484,9 +483,10 @@ public sealed class CustomHorizontalScrollViewer : Container
     public event EventHandler<int>? Confirmed;
 
     /// <summary>
-    /// 导航条移动事件，携带相对上次触发时的位移变化量。未移动则不触发
+    /// 导航条移动事件，携带相对上次触发时的位移变化量（单位：像素，可含小数）。
+    /// 位移每次变化都触发，与是否跨过整像素无关；位移未变化时不触发
     /// </summary>
-    public event EventHandler<int>? Scrolled;
+    public event EventHandler<float>? Scrolled;
 
     /// <summary>
     /// 由外部每帧调用以驱动收敛动画；拖动中或已处于稳态时不做收敛计算。
