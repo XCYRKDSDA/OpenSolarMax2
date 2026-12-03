@@ -317,6 +317,7 @@ public sealed class CustomHorizontalScrollViewer : Container
     private int _navigationBarHeight = 160;
     private float _opacityDecay = 0.2f;
     private float _convergenceRate = 6f;
+    private float _settleSpeed = 1f;
     private int _clickThreshold = 5;
     private int _clickItemDistanceThreshold = 80;
     private TimeSpan _dragVelocitySampleWindow = TimeSpan.FromMilliseconds(100);
@@ -506,15 +507,18 @@ public sealed class CustomHorizontalScrollViewer : Container
         if (deviation == 0)
             return;
 
-        // 偏差不足一像素时直接吸附到目标，保证精准收敛（稳态时条目精准居中）
-        if (MathF.Abs(deviation) < 1)
-        {
-            ApplyScrollPosition(target);
-            return;
-        }
-
         var dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        ApplyScrollPosition(_scrollPosition + _convergenceRate * deviation * dt);
+        var step = _convergenceRate * deviation * dt;
+
+        // 指数收敛的速度降到收尾速度以下后，改为匀速走完剩余偏差并在终点精确停下，
+        // 避免吸附造成的位置突变
+        var settleStep = _settleSpeed * dt;
+        if (MathF.Abs(step) < settleStep)
+            step = MathF.Sign(deviation) * settleStep;
+
+        ApplyScrollPosition(
+            MathF.Abs(step) >= MathF.Abs(deviation) ? target : _scrollPosition + step
+        );
     }
 
     #endregion
