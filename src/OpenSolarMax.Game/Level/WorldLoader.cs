@@ -5,6 +5,7 @@ using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Concept;
 using OpenSolarMax.Ecs.Declaration;
 using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 
 namespace OpenSolarMax.Game.Level;
 
@@ -12,6 +13,8 @@ internal sealed class WorldLoader(IConceptFactory factory, ITranslatorRegistry t
 {
     public void Load(LevelFile level, World world, AggregateSystem simulateSystem)
     {
+        world.Create(new LevelLifecycleState { Phase = LevelPhase.Loading });
+
         // 所有经过仿真系统后处理过至少一次的实体的代号
         var satisfiedEntities = new HashSet<string>();
         // 所有有名实体
@@ -75,5 +78,11 @@ internal sealed class WorldLoader(IConceptFactory factory, ITranslatorRegistry t
 
         // 创建并处理最后一批实体
         simulateSystem.LateUpdate();
+
+        // 加载完成，关卡进入 Playing 阶段
+        world.Set(
+            new QueryDescription().WithAll<LevelLifecycleState>(),
+            new LevelLifecycleState { Phase = LevelPhase.Playing }
+        );
     }
 }
