@@ -77,7 +77,7 @@ public class AttackRangeRingAppearanceTests
     {
         var world = World.Create();
         var target = world.Create(new AttackRange { Range = attackRange });
-        var view = world.Create(new Projection { Scale = projectionScale });
+        var view = world.Create(new Projection { WorldToScreenHorizontalScale = projectionScale });
         var ring = world.Create();
         var relationship = new PointedEntityAttackRangeRing(target, ring, view);
         var relationshipEntity = world.Create(relationship);

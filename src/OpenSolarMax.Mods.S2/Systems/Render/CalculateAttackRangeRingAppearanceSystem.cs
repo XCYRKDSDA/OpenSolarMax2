@@ -76,7 +76,7 @@ public sealed partial class CalculateAttackRangeRingAppearanceSystem(
         ref readonly var attackRange = ref relation.PointedEntity.Get<AttackRange>();
         ref readonly var projection = ref relation.View.Get<Projection>();
 
-        var radius = attackRange.Range * projection.Scale;
+        var radius = attackRange.Range * projection.WorldToScreenHorizontalScale;
 
         shape.Geometry = new Shape.Circle(Vector2.Zero, radius);
         shape.Fill = Color.Transparent;

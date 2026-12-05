@@ -31,6 +31,7 @@ public sealed class GoldenReference(
         using var texture = new Texture2D(device, size, size);
         texture.SetData(pixels);
         var path = Path.Combine(sourceDirectory, name + ".png");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var stream = File.Create(path);
         texture.SaveAsPng(stream, size, size);
     }

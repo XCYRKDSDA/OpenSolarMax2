@@ -81,7 +81,7 @@ public sealed partial class CalculateColonizationRingsAppearanceSystem(
 
         shape.Geometry = new Shape.Arc(
             Vector2.Zero,
-            size.Radius * _radiusMultiplier * projection.Scale,
+            size.Radius * _radiusMultiplier * projection.WorldToScreenHorizontalScale,
             startAngle,
             sweepAngle
         );

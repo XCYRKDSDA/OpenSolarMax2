@@ -80,8 +80,8 @@ public sealed partial class CalculateCameraProjectionSystem(
         // 世界到屏幕的变换
         projection.WorldToScreen = projection.WorldToNdc * Matrix.Invert(screenToNdc);
 
-        // 世界单位到屏幕像素的缩放
-        projection.Scale = Vector2
+        // 世界坐标 X 轴单位向量经 WorldToScreen 变换后的屏幕像素长度。
+        projection.WorldToScreenHorizontalScale = Vector2
             .TransformNormal(Vector2.UnitX, projection.WorldToScreen)
             .Length();
     }

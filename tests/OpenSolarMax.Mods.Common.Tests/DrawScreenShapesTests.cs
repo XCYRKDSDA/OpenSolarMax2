@@ -6,8 +6,13 @@
 //
 // - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
 // - 绘制由具备 Projection 组件的相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
-// - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸与描边厚度。
+// - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，
+//   Scale 同时缩放几何尺寸、描边厚度、字号、虚线长度与阴影偏移。
+//   屏幕坐标到 NDC 的映射由 Projection.ScreenToNdc 完成；Shape 的几何与尺寸参数、ScreenTransform.Position 使用屏幕像素。
 // - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
+// - ScreenTransform.Rotation 通过同一个局部到屏幕矩阵同时旋转文本 Position 与文字方向；
+//   ScreenTransform.Position 只负责平移。文本 Position 与对齐点都在 Shape 局部坐标系中。
+// - 文本阴影是文本的副本，阴影偏移与文本同在 Shape 局部坐标系，随文本一起旋转和缩放。
 // - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
 // - 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
 // - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
@@ -52,7 +57,7 @@ public class DrawScreenShapesTests
     // 屏幕到 NDC 的正交投影把屏幕 (x, y) 映射到像素 (x, y)，原点在左上、Y 向下、一比一。
     // 该方向与真实游戏屏幕投影一致，匹配批处理默认的剔除状态。
     private static Matrix ScreenToNdc =>
-        Matrix.CreateOrthographicOffCenter(0, Size, Size, 0, 0, -1);
+        Matrix.CreateOrthographicOffCenter(0, Size, Size, 0, -1, 1);
 
     private static string ReferenceDirectory =>
         Path.Combine(AppContext.BaseDirectory, "TestData", nameof(DrawScreenShapesTests));
@@ -84,12 +89,34 @@ public class DrawScreenShapesTests
             () => new DrawScreenShapesSystem(world, _batch).Update()
         );
 
-    // TODO: 支持形状选择绘制到哪个相机。当前每个相机绘制全部参与形状。
-    // 创建一个相机实体，携带指定的屏幕到 NDC 投影。
-    private static void AddCamera(World world, Matrix screenToNdc)
+    private static ShapeFont LoadFont()
+    {
+        var fontBytes = File.ReadAllBytes(
+            Path.Combine(
+                AppContext.BaseDirectory,
+                "TestData",
+                nameof(DrawScreenShapesTests),
+                "Downlink.ttf"
+            )
+        );
+        return new ShapeFont(fontBytes);
+    }
+
+    // 创建一个相机实体，携带指定的屏幕到 NDC 投影与世界到屏幕水平缩放。
+    private static void AddCamera(
+        World world,
+        Matrix screenToNdc,
+        float worldToScreenHorizontalScale = 1
+    )
     {
         var camera = world.Create();
-        camera.Add(new Projection { ScreenToNdc = screenToNdc });
+        camera.Add(
+            new Projection
+            {
+                ScreenToNdc = screenToNdc,
+                WorldToScreenHorizontalScale = worldToScreenHorizontalScale,
+            }
+        );
     }
 
     // 创建一个实体，携带屏幕变换与形状组件。
@@ -169,6 +196,19 @@ public class DrawScreenShapesTests
                 )
             },
             {
+                "按旋转摆放圆弧",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32), Rotation = 0.7f },
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0.3f, 1.9f),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    }
+                )
+            },
+            {
                 "绘制线段",
                 new ScreenShapeCase(
                     new ScreenTransform { Position = new Vector2(32, 32) },
@@ -198,6 +238,20 @@ public class DrawScreenShapesTests
                 "绘制虚线圆环",
                 new ScreenShapeCase(
                     new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = DashStyle.FromCount(8, 0.5f),
+                    }
+                )
+            },
+            {
+                "按旋转摆放虚线圆环",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32), Rotation = 0.25f },
                     new Shape
                     {
                         Geometry = new Shape.Circle(Vector2.Zero, 10),
@@ -314,7 +368,7 @@ public class DrawScreenShapesTests
     {
         _deviceFixture.Run(() =>
         {
-            // 数据准备阶段，相机采用屏幕投影，实体携带用例给定的屏幕变换与形状组件。
+            // 数据准备阶段，相机提供 ScreenToNdc，实体携带用例给定的屏幕变换与形状组件。
             var world = World.Create();
             AddCamera(world, ScreenToNdc);
             AddShape(world, data.Transform, data.Shape);
@@ -327,29 +381,104 @@ public class DrawScreenShapesTests
         });
     }
 
-    [Fact]
-    public void 匹配屏幕文本渲染图像()
+    public sealed record ScreenTextCase(
+        ScreenTransform Transform,
+        Shape.TextAlignment Alignment,
+        float FontSize = 10,
+        float Scale = 1,
+        Gradient? Shadow = null,
+        Vector2 ShadowOffset = default
+    );
+
+    public static TheoryData<string, ScreenTextCase> ScreenTextGoldenCases =>
+        new()
+        {
+            {
+                "匹配屏幕文本渲染图像",
+                new ScreenTextCase(
+                    new ScreenTransform { Position = new Vector2(4, 24) },
+                    Shape.TextAlignment.LeftTop
+                )
+            },
+            {
+                "匹配旋转屏幕文本渲染图像",
+                new ScreenTextCase(
+                    new ScreenTransform { Position = new Vector2(32, 32), Rotation = 0.7f },
+                    Shape.TextAlignment.Center
+                )
+            },
+            {
+                "匹配带阴影的缩放文本渲染图像",
+                new ScreenTextCase(
+                    new ScreenTransform { Position = new Vector2(32, 32), Rotation = 0.7f },
+                    Shape.TextAlignment.Center,
+                    FontSize: 5,
+                    Scale: 2,
+                    Shadow: Color.Red,
+                    ShadowOffset: new Vector2(0, 5)
+                )
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(ScreenTextGoldenCases))]
+    public void 匹配屏幕文本渲染图像(string caseName, ScreenTextCase data)
     {
         _deviceFixture.Run(() =>
         {
-            // 数据准备阶段，白色文本「SolarMax」，字号 10，左上对齐，屏幕原点 (4, 24) 使整串字形落在画面内。
-            var fontBytes = File.ReadAllBytes(
-                Path.Combine(
-                    AppContext.BaseDirectory,
-                    "TestData",
-                    nameof(DrawScreenShapesTests),
-                    "Downlink.ttf"
-                )
-            );
-            var font = new ShapeFont(fontBytes);
+            // 数据准备阶段，白色文本「SolarMax」按用例给定的屏幕变换、对齐方式、字号、缩放与阴影参数
+            // 摆放。
+            var font = LoadFont();
             var world = World.Create();
             AddCamera(world, ScreenToNdc);
             AddShape(
                 world,
-                new ScreenTransform { Position = new Vector2(4, 24) },
+                data.Transform,
                 new Shape
                 {
-                    Geometry = new Shape.Text(Vector2.Zero, "SolarMax", 10, font),
+                    Geometry = new Shape.Text(
+                        Vector2.Zero,
+                        "SolarMax",
+                        data.FontSize,
+                        font,
+                        data.Alignment,
+                        data.Shadow,
+                        data.ShadowOffset
+                    ),
+                    Fill = Color.White,
+                    Scale = data.Scale,
+                }
+            );
+
+            // 执行被测功能，绘制一帧并获取像素。
+            var pixels = Render(world);
+
+            // 断言实际像素与人工审核的黄金参考图一致。
+            _golden.CompareOrGenerate(pixels, caseName);
+        });
+    }
+
+    [Fact]
+    public void 按屏幕变换旋转文本的局部坐标位置()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，白色文本「SolarMax」字号 10、居中对齐，在 Shape 局部坐标中的位置为 (5, 0)；
+            // 实体位于屏幕 (32, 32) 并旋转四分之一圈。
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc);
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(32, 32), Rotation = MathF.PI / 2 },
+                new Shape
+                {
+                    Geometry = new Shape.Text(
+                        new Vector2(5, 0),
+                        "SolarMax",
+                        10,
+                        LoadFont(),
+                        Shape.TextAlignment.Center
+                    ),
                     Fill = Color.White,
                 }
             );
@@ -357,8 +486,95 @@ public class DrawScreenShapesTests
             // 执行被测功能，绘制一帧并获取像素。
             var pixels = Render(world);
 
-            // 断言整幅像素与人工审核的黄金参考图一致。
-            _golden.CompareOrGenerate(pixels, nameof(匹配屏幕文本渲染图像));
+            // 断言实际像素与黄金参考图一致，文本对齐点落在屏幕 (32, 37)，文字方向随实体旋转。
+            _golden.CompareOrGenerate(pixels, nameof(按屏幕变换旋转文本的局部坐标位置));
+        });
+    }
+
+    [Fact]
+    public void 保持屏幕空间形状的屏幕像素尺寸()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，相机的 WorldToScreenHorizontalScale 为 2，屏幕空间白色实心圆位于 (32, 32)、半径 10。
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc, 2);
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(32, 32) },
+                SolidCircle(10, Color.White)
+            );
+
+            // 执行被测功能，绘制屏幕空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，圆的屏幕半径保持为 10。
+            _golden.CompareOrGenerate(pixels, nameof(保持屏幕空间形状的屏幕像素尺寸));
+        });
+    }
+
+    [Fact]
+    public void 保持屏幕空间虚线圆环的屏幕像素尺寸()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，相机的 WorldToScreenHorizontalScale 为 2，屏幕空间白色虚线圆环位于 (32, 32)、
+            // 半径 10、描边厚度 2，虚线每段长度与间隔均为 2。
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc, 2);
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(32, 32) },
+                new Shape
+                {
+                    Geometry = new Shape.Circle(Vector2.Zero, 10),
+                    Fill = Color.Transparent,
+                    Border = Color.White,
+                    BorderThickness = 2,
+                    Dash = new DashStyle(2, 2),
+                }
+            );
+
+            // 执行被测功能，绘制屏幕空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，圆环半径保持为 10、厚度保持为 2，虚线长度与间隔均为 2。
+            _golden.CompareOrGenerate(pixels, nameof(保持屏幕空间虚线圆环的屏幕像素尺寸));
+        });
+    }
+
+    [Fact]
+    public void 保持屏幕空间文本与阴影的屏幕像素尺寸()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，相机的 WorldToScreenHorizontalScale 为 2，屏幕空间白色文本「SolarMax」字号 5、
+            // 居中对齐，红色阴影偏移为 (1, 2)，文本位于屏幕 (32, 32)。
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc, 2);
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(32, 32) },
+                new Shape
+                {
+                    Geometry = new Shape.Text(
+                        Vector2.Zero,
+                        "SolarMax",
+                        5,
+                        LoadFont(),
+                        Shape.TextAlignment.Center,
+                        Color.Red,
+                        new Vector2(1, 2)
+                    ),
+                    Fill = Color.White,
+                }
+            );
+
+            // 执行被测功能，绘制屏幕空间文本。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，文本字号保持为 5，阴影偏移保持为 (1, 2)。
+            _golden.CompareOrGenerate(pixels, nameof(保持屏幕空间文本与阴影的屏幕像素尺寸));
         });
     }
 

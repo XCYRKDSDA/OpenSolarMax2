@@ -74,7 +74,8 @@ public struct Shape()
     public SpriteBlend Blend = SpriteBlend.Alpha;
 
     /// <summary>
-    /// 是否永远直接面向相机
+    /// 为兼容保留的字段。Shape 始终按精灵的 Billboard 投影方式绘制，并保持平行于屏幕；
+    /// 此字段值不参与行为。
     /// </summary>
     public bool Billboard = true;
 }

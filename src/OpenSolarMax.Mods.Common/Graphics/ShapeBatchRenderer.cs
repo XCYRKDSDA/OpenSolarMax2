@@ -35,6 +35,17 @@ internal static class ShapeBatchRenderer
             _ => radius + thickness / 2,
         };
 
+    private static DashStyle ScaleDash(DashStyle dash, float scale) =>
+        dash.Size > 0 || dash.Spacing > 0
+            ? new DashStyle(
+                dash.Size * scale,
+                dash.Spacing * scale,
+                dash.Offset,
+                dash.Cap,
+                dash.Snap
+            )
+            : dash;
+
     private static Color Unpremultiply(Color color)
     {
         // Shape 的颜色使用预乘 Alpha；Apos 要求非预乘颜色，按颜色自身的 Alpha 还原 RGB。
@@ -79,7 +90,7 @@ internal static class ShapeBatchRenderer
         ShapeBatch batch,
         in Shape.Circle circle,
         in Matrix localToScreen,
-        float scale,
+        Vector2 scale,
         float shapeScale,
         Gradient fill,
         Gradient border,
@@ -90,8 +101,9 @@ internal static class ShapeBatchRenderer
     )
     {
         var thickness = borderThickness * shapeScale;
+        var radiusScale = MathF.Sqrt(scale.X * scale.Y);
         var radius = AdjustBorderRadius(
-            circle.Radius * scale + borderOffset,
+            circle.Radius * radiusScale + borderOffset,
             thickness,
             borderAlignment
         );
@@ -99,12 +111,16 @@ internal static class ShapeBatchRenderer
         if (radius <= 0)
             return;
 
+        var axis = Vector2.TransformNormal(Vector2.UnitX, localToScreen);
+        var rotation = MathF.Atan2(axis.Y, axis.X);
+
         batch.DrawCircle(
             Vector2.Transform(circle.Position, localToScreen),
             radius,
             fill,
             border,
             thickness,
+            rotation,
             dash: dash
         );
     }
@@ -113,7 +129,7 @@ internal static class ShapeBatchRenderer
         ShapeBatch batch,
         in Shape.Arc arc,
         in Matrix localToScreen,
-        float scale,
+        Vector2 scale,
         float shapeScale,
         Gradient border,
         float borderThickness,
@@ -123,10 +139,11 @@ internal static class ShapeBatchRenderer
     )
     {
         var thickness = borderThickness * shapeScale;
+        var radiusScale = MathF.Sqrt(scale.X * scale.Y);
 
         if (
             !TryGetActualBorder(
-                arc.Radius * scale + borderOffset,
+                arc.Radius * radiusScale + borderOffset,
                 thickness,
                 borderAlignment,
                 out var actualBorder
@@ -134,10 +151,18 @@ internal static class ShapeBatchRenderer
         )
             return;
 
+        // 圆弧的角度定义在局部空间，需要随相似变换一起旋转；若变换含镜像，角度方向也会反转。
+        var axisX = Vector2.TransformNormal(Vector2.UnitX, localToScreen);
+        var axisY = Vector2.TransformNormal(Vector2.UnitY, localToScreen);
+        var rotation = MathF.Atan2(axisX.Y, axisX.X);
+        var direction = axisX.X * axisY.Y - axisX.Y * axisY.X < 0 ? -1f : 1f;
+        var startAngle = rotation + direction * arc.StartAngle;
+        var endAngle = rotation + direction * (arc.StartAngle + arc.SweepAngle);
+
         batch.FillRing(
             Vector2.Transform(arc.Position, localToScreen),
-            arc.StartAngle,
-            arc.StartAngle + arc.SweepAngle,
+            startAngle,
+            endAngle,
             actualBorder,
             thickness / 2,
             border,
@@ -171,7 +196,7 @@ internal static class ShapeBatchRenderer
         ShapeBatch batch,
         in Shape.Ellipse ellipse,
         in Matrix localToScreen,
-        float scale,
+        Vector2 scale,
         float shapeScale,
         Gradient fill,
         Gradient border,
@@ -183,12 +208,12 @@ internal static class ShapeBatchRenderer
     {
         var thickness = borderThickness * shapeScale;
         var radiusX = AdjustBorderRadius(
-            ellipse.RadiusX * scale + borderOffset,
+            ellipse.RadiusX * scale.X + borderOffset,
             thickness,
             borderAlignment
         );
         var radiusY = AdjustBorderRadius(
-            ellipse.RadiusY * scale + borderOffset,
+            ellipse.RadiusY * scale.Y + borderOffset,
             thickness,
             borderAlignment
         );
@@ -215,7 +240,7 @@ internal static class ShapeBatchRenderer
         ShapeBatch batch,
         in Shape.Rectangle rectangle,
         in Matrix localToScreen,
-        float scale,
+        Vector2 scale,
         float shapeScale,
         Gradient fill,
         Gradient border,
@@ -268,6 +293,8 @@ internal static class ShapeBatchRenderer
         var position = Vector2.Transform(text.Position, localToScreen);
         var fontSize = text.FontSize * shapeScale;
         var size = text.Font.MeasureString(text.Content, fontSize);
+        var axis = Vector2.TransformNormal(Vector2.UnitX, localToScreen);
+        var rotation = MathF.Atan2(axis.Y, axis.X);
         var anchor = text.Alignment switch
         {
             Shape.TextAlignment.LeftTop => new Vector2(0, 0),
@@ -282,25 +309,28 @@ internal static class ShapeBatchRenderer
             _ => Vector2.Zero,
         };
 
-        var anchored = position - size * anchor;
+        var origin = size * anchor;
+        var shadowOffset = Vector2.TransformNormal(text.ShadowOffset, localToScreen);
 
         if (shadow is { } shadowFill)
             batch.DrawString(
                 text.Font,
                 text.Content,
-                anchored + text.ShadowOffset,
+                position + shadowOffset,
                 fontSize,
-                shadowFill
+                shadowFill,
+                rotation,
+                origin
             );
 
-        batch.DrawString(text.Font, text.Content, anchored, fontSize, fill);
+        batch.DrawString(text.Font, text.Content, position, fontSize, fill, rotation, origin);
     }
 
     public static void DrawEntity(
         ShapeBatch batch,
         in Shape shape,
         in Matrix localToScreen,
-        float geometryScale,
+        Vector2 geometryScale,
         float shapeScale,
         float opacity = 1
     )
@@ -310,9 +340,9 @@ internal static class ShapeBatchRenderer
         var border = PrepareGradient(shape.Border, localToScreen, alpha);
         var matrix = localToScreen;
         var borderThickness = shape.BorderThickness;
-        var borderOffset = shape.BorderOffset;
+        var borderOffset = shape.BorderOffset * shapeScale;
         var borderAlignment = shape.BorderAlignment;
-        var dash = shape.Dash;
+        var dash = ScaleDash(shape.Dash, shapeScale);
 
         shape.Geometry.Switch(
             circle =>

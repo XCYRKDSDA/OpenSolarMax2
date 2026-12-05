@@ -43,7 +43,7 @@ public sealed partial class DrawScreenShapesSystem(World world, ShapeBatch batch
                 batch,
                 in shape,
                 in localToScreen,
-                shapeScale,
+                new Vector2(shapeScale),
                 shapeScale
             );
         }
