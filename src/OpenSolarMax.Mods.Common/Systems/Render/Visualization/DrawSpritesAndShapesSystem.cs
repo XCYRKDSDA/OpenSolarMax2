@@ -41,7 +41,7 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
     // 启用裁剪测试的光栅化状态
     private static readonly RasterizerState _scissorRasterizerState = new()
     {
-        CullMode = CullMode.CullClockwiseFace,
+        CullMode = CullMode.CullCounterClockwiseFace,
         ScissorTestEnable = true,
     };
 
@@ -70,7 +70,8 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
     private void DrawEntity(
         in Sprite sprite,
         in AbsoluteTransform absoluteTransform,
-        in RenderSettings renderSettings
+        in RenderSettings renderSettings,
+        in Projection projection
     )
     {
         if (sprite.Texture is null)
@@ -103,54 +104,49 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
             * Matrix.CreateScale(renderSettings.SpriteScaling, renderSettings.SpriteScaling, 1)
             * anchorToWorld;
 
-        // 计算四边形投影到世界系 XY 平面后的变换
-        var leftTop = new Vector3(
-            -sprite.Texture.Anchor.X,
-            sprite.Texture.Anchor.Y - sprite.Texture.Bounds.Height,
-            0
-        );
-        var origin = Vector3.Transform(leftTop, anchorToWorld);
+        // 计算四边形在屏幕空间中的变换
+        var anchorToScreen = anchorToWorld * projection.WorldToScreen;
+        var leftTop = new Vector3(-sprite.Texture.Anchor.X, sprite.Texture.Anchor.Y, 0);
+        var origin = Vector3.Transform(leftTop, anchorToScreen);
         var right = Vector3.TransformNormal(
             new Vector3(sprite.Texture.Bounds.Width, 0, 0),
-            anchorToWorld
+            anchorToScreen
         );
         var down = Vector3.TransformNormal(
-            new Vector3(0, sprite.Texture.Bounds.Height, 0),
-            anchorToWorld
+            new Vector3(0, -sprite.Texture.Bounds.Height, 0),
+            anchorToScreen
         );
-        var toWorld = new Matrix3x2(right.X, right.Y, down.X, down.Y, origin.X, origin.Y);
+        var toScreen = new Matrix3x2(right.X, right.Y, down.X, down.Y, origin.X, origin.Y);
 
         // 以像素为单位选取原始纹理中的子区域
         var bounds = sprite.Texture.Bounds;
         var toSource =
-            Matrix3x2.CreateScale(bounds.Width, -bounds.Height)
-            * Matrix3x2.CreateTranslation(bounds.Left, bounds.Top + bounds.Height);
+            Matrix3x2.CreateScale(bounds.Width, bounds.Height)
+            * Matrix3x2.CreateTranslation(bounds.Left, bounds.Top);
 
         // 设置掩膜颜色
         var mask = sprite.Color * sprite.Alpha * renderSettings.Opacity;
 
-        batch.Draw(sprite.Texture.Texture, toWorld, toSource, mask);
+        batch.Draw(sprite.Texture.Texture, toScreen, toSource, mask);
     }
 
     private void DrawShapeEntity(
         in Shape shape,
         in AbsoluteTransform absoluteTransform,
-        in RenderSettings renderSettings
+        in RenderSettings renderSettings,
+        in Projection projection
     )
     {
         // 计算形状局部坐标系到世界的变换
         var anchorToWorld = absoluteTransform.TransformToRoot;
 
-        if (shape.Billboard)
-        {
-            // 将变换投影到二维平面
-            var projectedRotation = TransformProjection.To2D(
-                Quaternion.CreateFromRotationMatrix(anchorToWorld)
-            );
-            anchorToWorld =
-                Matrix.CreateRotationZ(projectedRotation)
-                * Matrix.CreateTranslation(anchorToWorld.Translation);
-        }
+        // Shape.Billboard 保留但忽略；统一按精灵的 Billboard 投影方式把三维旋转投影到二维平面。
+        var projectedRotation = TransformProjection.To2D(
+            Quaternion.CreateFromRotationMatrix(anchorToWorld)
+        );
+        anchorToWorld =
+            Matrix.CreateRotationZ(projectedRotation)
+            * Matrix.CreateTranslation(anchorToWorld.Translation);
 
         // TODO: 这里由于 Apos.Shapes 的接口实际上不支持三维图形，所以 Shape 不管是否 Billboard，都会平行于屏幕来绘制。
         // 但是 Apos.Shapes 的着色器实际上能够支持三维形状，只是 Apos.Shapes 代码接口没有提供这个能力。
@@ -160,12 +156,23 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
         var scale = shape.Scale * renderSettings.SpriteScaling;
         anchorToWorld = Matrix.CreateScale(scale, scale, 1) * anchorToWorld;
 
+        // 世界空间几何通过 Projection.WorldToScreen 变换到屏幕空间。
+        // geometryScale 取 WorldToScreen 变换后 X/Y 轴向量的长度。
+        var anchorToScreen = anchorToWorld * projection.WorldToScreen;
+        var axisX = Vector2.TransformNormal(Vector2.UnitX, anchorToScreen);
+        var axisY = Vector2.TransformNormal(Vector2.UnitY, anchorToScreen);
+        var geometryScale = new Vector2(axisX.Length(), axisY.Length());
+
+        // 描边粗细、字号和虚线长度按 Projection.WorldToScreenHorizontalScale 换算。
+        // 阴影偏移作为二维向量，同样通过 WorldToScreen 变换。
+        var shapeScale = scale * projection.WorldToScreenHorizontalScale;
+
         ShapeBatchRenderer.DrawEntity(
             batch,
             in shape,
-            in anchorToWorld,
-            scale,
-            scale,
+            in anchorToScreen,
+            geometryScale,
+            shapeScale,
             renderSettings.Opacity
         );
     }
@@ -180,7 +187,7 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
 
     private void TrySwitchBlendState(
         ref SpriteBlend currentBlend,
-        in Matrix worldToNdc,
+        in Matrix screenToNdc,
         SpriteBlend blend,
         RasterizerState rasterizerState
     )
@@ -189,7 +196,12 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
             return;
         currentBlend = blend;
         batch.End();
-        batch.Begin(null, worldToNdc, BlendStateOf(currentBlend), rasterizerState: rasterizerState);
+        batch.Begin(
+            null,
+            screenToNdc,
+            BlendStateOf(currentBlend),
+            rasterizerState: rasterizerState
+        );
     }
 
     [Query]
@@ -201,11 +213,16 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
     )
     {
         var currentBlend = SpriteBlend.Alpha;
-        var worldToNdc = projection.WorldToNdc;
+        var screenToNdc = projection.ScreenToNdc;
         var rasterizerState = renderSettings.ScissorTestEnable
             ? _scissorRasterizerState
-            : RasterizerState.CullClockwise;
-        batch.Begin(null, worldToNdc, BlendStateOf(currentBlend), rasterizerState: rasterizerState);
+            : RasterizerState.CullCounterClockwise;
+        batch.Begin(
+            null,
+            screenToNdc,
+            BlendStateOf(currentBlend),
+            rasterizerState: rasterizerState
+        );
 
         foreach (var entity in entities)
         {
@@ -219,18 +236,18 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
                 {
                     TrySwitchBlendState(
                         ref currentBlend,
-                        worldToNdc,
+                        screenToNdc,
                         sprite.Blend,
                         rasterizerState
                     );
-                    DrawEntity(in sprite, in transform, in renderSettings);
+                    DrawEntity(in sprite, in transform, in renderSettings, in projection);
                 }
             }
             if (entity.Has<Shape>())
             {
                 ref readonly var shape = ref entity.Get<Shape>();
-                TrySwitchBlendState(ref currentBlend, worldToNdc, shape.Blend, rasterizerState);
-                DrawShapeEntity(in shape, in transform, in renderSettings);
+                TrySwitchBlendState(ref currentBlend, screenToNdc, shape.Blend, rasterizerState);
+                DrawShapeEntity(in shape, in transform, in renderSettings, in projection);
             }
         }
 

@@ -1,6 +1,6 @@
 # 精灵与形状绘制
 
-DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机。它按深度排序实体，对每个相机以世界到 NDC 的投影开启批处理，逐个绘制精灵纹理四边形与形状几何，并应用掩膜颜色、混合模式、billboard 投影与裁剪测试。
+DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机。它按深度排序实体，对每个相机先把精灵与形状变换到屏幕空间，再以屏幕到 NDC 的投影开启批处理，逐个绘制精灵纹理四边形与形状几何，并应用掩膜颜色、混合模式、billboard 投影与裁剪测试。
 
 ## 行为规格
 
@@ -8,10 +8,17 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 - 精灵四边形尺寸由 Size 与 VirtualFrame 的比值、Scale 与 SpriteScaling 决定。
 - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 - 精灵只绘制 Bounds 选取的纹理子区域。
-- 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
+- 世界空间形状的几何位置、半径、尺寸、描边粗细、字号、虚线长度和阴影偏移采用世界单位。
+- 世界空间形状的几何位置与尺寸由实体位姿和 `Projection.WorldToScreen` 决定，非均匀投影分别缩放各轴。
+- 描边粗细、字号和虚线长度按 `Projection.WorldToScreenHorizontalScale` 换算；阴影偏移作为二维向量，由 `Projection.WorldToScreen` 变换。
+- 形状局部坐标统一参与实体位姿变换，旋转按精灵的 Billboard 投影方式变换到二维平面。
+- 形状颜色跟随 `Fill`、`Border`、`Alpha` 与 `Opacity`。
+- 文本方向与实体一起旋转，文字绕自身的对齐点转动。
+- 文本阴影使用与正文相同的字号、旋转和对齐原点；阴影位置为变换后的文本 `Position` 加上同样经 `Projection.WorldToScreen` 变换的 `ShadowOffset`。
 - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
-- Billboard 把三维旋转投影到二维平面后再绘制。
+- 精灵按 `Billboard` 字段决定是否把三维旋转投影到二维平面。
+- Shape 始终按精灵的 Billboard 投影方式绘制，并保持平行于屏幕；`Billboard` 字段为兼容保留，值被忽略。
 - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
 - 纹理为空的精灵被跳过。
 - 同一实体的精灵与形状都被绘制。
@@ -19,9 +26,9 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 
 ## 测试方法
 
-渲染一帧 64×64 离屏画面并获取像素。世界到 NDC 采用同尺寸正交投影（Y 向上），世界坐标与像素一比一；清屏背景为中性灰 `(32, 32, 32)`；除文本与 billboard 外，实体均位于世界 `(32, 32)`，即画面中心。
+渲染一帧 64×64 离屏画面并获取像素。默认测试相机使用世界到 NDC 与屏幕到 NDC 的同尺寸正交投影（世界 Y 向上），世界坐标与像素一比一；清屏背景为中性灰 `(32, 32, 32)`；除文本与 Billboard 字段测试外，实体均位于世界 `(32, 32)`，即画面中心。
 
-断言分两类：连续几何位姿用像素匹配，整幅画面与同名参考图逐像素比对（逐通道容差 2、零容许偏差像素）；离散颜色事实用单点探针，直接断言指定世界坐标的像素颜色，不产出参考图。
+断言分两类：形状与文本等画面结果使用黄金参考图，将实际画面与用例名对应的参考图逐像素比对（逐通道容差为 2，允许偏差像素数为 0）；颜色值使用单点探针，直接断言指定世界坐标的像素颜色。
 
 参考图由首次渲染产出（设置 `OSM_UPDATE_GOLDEN=1`），经人工审核后作为真值，存放于 [TestData/DrawSpritesAndShapesTests/](TestData/DrawSpritesAndShapesTests/)。渲染由测试内部强制采用 Mesa llvmpipe 软件光栅化器，与 CI 一致，结果逐字节确定。
 
@@ -52,6 +59,7 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 | 按缩放绘制圆形 | 半径 8 的圆，形状缩放系数 2 | 半径放大两倍成 16 的白色实心圆 | ![](TestData/DrawSpritesAndShapesTests/按缩放绘制圆形.png) |
 | 绘制圆环 | 圆环半径 10、厚度 2 | 半径 10 的白色圆环描边 | ![](TestData/DrawSpritesAndShapesTests/绘制圆环.png) |
 | 绘制圆弧 | 圆弧半径 10、厚度 2，起始角 0、扫掠 90° | 第一象限的四分之一白色圆弧 | ![](TestData/DrawSpritesAndShapesTests/绘制圆弧.png) |
+| 按旋转摆放圆弧 | 圆弧半径 10、厚度 2，起始角约 17°、扫过约 109°，实体绕 Z 轴旋转约 40° | 圆弧随实体绕中心旋转，扫过角仍约 109° | ![](TestData/DrawSpritesAndShapesTests/按旋转摆放圆弧.png) |
 | 绘制线段 | 线段从 -10 到 10、厚度 2 | 长 20、水平居中的白色线段 | ![](TestData/DrawSpritesAndShapesTests/绘制线段.png) |
 | 绘制椭圆 | 椭圆横向半径 12、纵向半径 6、厚度 2 | 横向的白色椭圆描边 | ![](TestData/DrawSpritesAndShapesTests/绘制椭圆.png) |
 | 绘制矩形 | 矩形尺寸 16×16、厚度 2 | 居中的 16×16 白色矩形描边 | ![](TestData/DrawSpritesAndShapesTests/绘制矩形.png) |
@@ -63,12 +71,19 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 | 绘制段数加倍的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 16、实线占比 0.5 | 圆环虚线段数增为 16，较段数 8 更细密 | ![](TestData/DrawSpritesAndShapesTests/绘制段数加倍的虚线圆环.png) |
 | 绘制实线占四分之一的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 8、实线占比 0.25 | 圆环虚线每周期实线占 1/4，实线短、间隔长 | ![](TestData/DrawSpritesAndShapesTests/绘制实线占四分之一的虚线圆环.png) |
 | 绘制实线占四分之三的虚线圆环 | 圆环半径 10、厚度 2，虚线段数 8、实线占比 0.75 | 圆环虚线每周期实线占 3/4，实线长、间隔短 | ![](TestData/DrawSpritesAndShapesTests/绘制实线占四分之三的虚线圆环.png) |
+| 忽略Billboard字段并始终面向屏幕 | 白色圆弧半径 10、厚度 2，起始角约 17°、扫过约 109°，实体绕 X 轴旋转半圈，Billboard 分别取 true 与 false | 圆弧以半径 10、厚度 2 显示在画面中心，并保持平行于屏幕 | ![](TestData/DrawSpritesAndShapesTests/忽略Billboard字段并始终面向屏幕.png) |
+| 按WorldToScreenHorizontalScale缩放世界空间形状 | 世界 X/Y 轴均映射为两倍屏幕像素的均匀投影，实体位于世界 `(16, 16)`，白色圆环半径 10、描边厚度 2、偏移 1、虚线长度与间隔均为 2 | 圆心在屏幕 `(32, 32)`，圆环中线半径 22、厚度 4，虚线长度与间隔均为 4 | ![](TestData/DrawSpritesAndShapesTests/按WorldToScreenHorizontalScale缩放世界空间形状.png) |
+| 按非均匀投影缩放世界空间形状 | X 轴一比一、Y 轴半倍投影，实体位于世界 `(16, 16)`，白色矩形在 Shape 局部坐标中的偏移为 `(2, 0)`、尺寸 8×4 | 矩形中心在屏幕 `(22, 55)`，屏幕尺寸为 8×2 | ![](TestData/DrawSpritesAndShapesTests/按非均匀投影缩放世界空间形状.png) |
+| 按非均匀投影缩放世界空间椭圆 | X 轴一比一、Y 轴半倍投影，实体位于世界 `(16, 16)`，白色椭圆中心在 Shape 局部坐标原点，横半径 8、纵半径 4 | 椭圆中心在屏幕 `(16, 56)`，横半径保持为 8，纵半径变为 2 | ![](TestData/DrawSpritesAndShapesTests/按非均匀投影缩放世界空间椭圆.png) |
+| 按WorldToScreenHorizontalScale缩放世界空间文本 | 世界 X/Y 轴均映射为两倍屏幕像素的均匀投影，实体位于世界 `(16, 16)`，白色文本「S」字号 10、居中对齐、红色阴影偏移 `(1, 2)` | 文本对齐点位于屏幕 `(32, 32)`，字号为 20 像素，阴影偏移为屏幕 `(2, -4)` | ![](TestData/DrawSpritesAndShapesTests/按WorldToScreenHorizontalScale缩放世界空间文本.png) |
+| 按实体旋转变换世界空间形状的局部坐标位置 | 实体位于世界 `(32, 32)` 并绕 Z 轴旋转 π/2，白色矩形在 Shape 局部坐标中的位置为 `(2, 0)`、尺寸 8×4 | 矩形中心在屏幕 `(30, 26)`，8×4 矩形旋转为竖直的 4×8 | ![](TestData/DrawSpritesAndShapesTests/按实体旋转变换世界空间形状的局部坐标位置.png) |
 
 ### 像素匹配（文本与 billboard）
 
 | 用例名 | 输入 | 期待效果 | 参考图 |
 | --- | --- | --- | --- |
-| 匹配文本渲染图像（跳过） | 白色文本「SolarMax」，字号 10，左上对齐，实体位于世界 `(4, 40)` | 整串「SolarMax」字形位于画面内；世界 Y 向上投影下字形呈垂直镜像，属已知缺陷，用例暂缓 | 真值待缺陷修复后产出 |
+| 匹配文本渲染图像 | 白色文本「SolarMax」，字号 10，左上对齐，实体位于世界 `(4, 40)` | 整串「SolarMax」字形位于画面内，字形正立 | ![](TestData/DrawSpritesAndShapesTests/匹配文本渲染图像.png) |
+| 匹配旋转文本渲染图像 | 白色文本「SolarMax」，字号 10，居中对齐，实体位于世界 `(32, 32)` 并绕 Z 轴旋转 0.7 弧度 | 整串字形绕自身中心顺时针旋转约 40°，字形保持正向 | ![](TestData/DrawSpritesAndShapesTests/匹配旋转文本渲染图像.png) |
 | 匹配billboard渲染图像 | F 图案 16×8 纹理，居中锚点，实体绕 X 轴翻转半圈，开启 billboard | 三维旋转投影到二维后呈现的横放 F 图案矩形，字形朝向反映翻转结果 | ![](TestData/DrawSpritesAndShapesTests/匹配billboard渲染图像.png) |
 
 ### 单点探针

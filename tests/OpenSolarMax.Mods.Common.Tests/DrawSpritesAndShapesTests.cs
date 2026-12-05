@@ -1,17 +1,27 @@
 // 精灵与形状绘制
 //
 // DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机。它按深度排序实体，
-// 对每个相机以世界到 NDC 的投影开启批处理，逐个绘制精灵纹理四边形与形状几何，
+// 对每个相机以屏幕到 NDC 的投影开启批处理，逐个把精灵纹理四边形与形状几何变换到屏幕空间后绘制，
 // 并应用掩膜颜色、混合模式、billboard 投影与裁剪测试。
 //
 // - 精灵纹理的锚点位于实体的世界位置，四边形跟随锚点、位置偏移与旋转摆放。
 // - 精灵四边形尺寸由 Size 与 VirtualFrame 的比值、Scale 与 SpriteScaling 决定。
 // - 精灵像素颜色等于纹理颜色乘以 Color、Alpha 与 Opacity 的掩膜。
 // - 精灵只绘制 Bounds 选取的纹理子区域。
-// - 形状按几何类型绘制，位置跟随实体变换，尺寸跟随 Scale 与 SpriteScaling，颜色跟随 Fill、Border、Alpha 与 Opacity。
+// - 世界空间形状的几何位置、半径、尺寸、描边粗细、字号、虚线长度和阴影偏移采用世界单位。
+// - 世界空间形状的几何位置与尺寸由实体位姿和 Projection.WorldToScreen 决定，非均匀投影分别缩放各轴。
+// - 描边粗细、字号和虚线长度按 Projection.WorldToScreenHorizontalScale 换算。
+//   阴影偏移作为二维向量，由 Projection.WorldToScreen 变换。
+// - 形状局部坐标统一参与实体位姿变换，旋转按精灵的 Billboard 投影方式变换到二维平面。
+// - 形状颜色跟随 Fill、Border、Alpha 与 Opacity。
+// - 文本方向与实体一起旋转，文字绕自身的对齐点转动。
+// - 文本阴影使用与正文相同的字号、旋转和对齐原点。
+//   阴影位置为变换后的文本 Position 加上同样经 Projection.WorldToScreen 变换的 ShadowOffset。
 // - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 // - Alpha 与 Additive 两种混合模式产生不同的叠加结果。
-// - Billboard 把三维旋转投影到二维平面后再绘制。
+// - 精灵按 Billboard 字段决定是否把三维旋转投影到二维平面。
+// - Shape 的 Billboard 字段为兼容保留，绘制时始终按精灵的 Billboard 投影方式把三维旋转投影到二维平面，
+//   并保持平行于屏幕。
 // - 实体按 Translation.Z 升序绘制，后绘制者覆盖先绘制者。
 // - 纹理为空的精灵被跳过。
 // - 同一实体的精灵与形状都被绘制。
@@ -64,9 +74,13 @@ public class DrawSpritesAndShapesTests
 
     /// <summary>
     /// 世界到 NDC 的正交投影把世界 (x, y) 映射到像素 (x, Size - y)，Y 向上，一比一。
-    /// 与真实相机投影同向（Y 向上），使得系统的顺时针剔除状态保留正面三角形。
     /// </summary>
     private static Matrix WorldToNdc => Matrix.CreateOrthographicOffCenter(0, Size, 0, Size, -1, 1);
+
+    // 屏幕到 NDC 的正交投影把屏幕 (x, y) 映射到像素 (x, y)，原点在左上、Y 向下、一比一。
+    // 批处理使用该投影开启，配合逆时针剔除状态保留正面三角形。
+    private static Matrix ScreenToNdc =>
+        Matrix.CreateOrthographicOffCenter(0, Size, Size, 0, 0, -1);
 
     /// <summary>
     /// 黄金参考图读取目录是随构建复制到输出目录的 TestData。
@@ -109,6 +123,21 @@ public class DrawSpritesAndShapesTests
         );
 
     /// <summary>
+    /// 加载世界文本用例共用的测试字体。
+    /// </summary>
+    private static ShapeFont LoadFont() =>
+        new(
+            File.ReadAllBytes(
+                Path.Combine(
+                    AppContext.BaseDirectory,
+                    "TestData",
+                    nameof(DrawSpritesAndShapesTests),
+                    "Downlink.ttf"
+                )
+            )
+        );
+
+    /// <summary>
     /// 探针记录世界坐标、期望颜色与容差。期望颜色由规格手工推导，以字面量固定。
     /// </summary>
     public sealed record Probe(int WorldX, int WorldY, Color Expected, int Tolerance);
@@ -122,7 +151,7 @@ public class DrawSpritesAndShapesTests
     /// <summary>
     /// 精灵用例携带纹理规格（为空表示空纹理）、子区域 bounds 与锚点、精灵组件、
     /// 渲染设置、可选裁剪矩形、探针列表。实体固定位于世界 (32, 32)。
-    /// 像素匹配用例忽略探针列表，改用与用例名同名的黄金参考图。
+    /// 像素匹配用例使用用例名对应的黄金参考图。
     /// </summary>
     public sealed record SpriteCase(
         TextureSpec? Texture,
@@ -135,10 +164,10 @@ public class DrawSpritesAndShapesTests
     );
 
     /// <summary>
-    /// 形状用例携带形状组件与探针列表。实体固定位于世界 (32, 32)。
-    /// 像素匹配用例忽略探针列表，改用与用例名同名的黄金参考图。
+    /// 形状用例携带形状组件、探针列表与绕 Z 轴的旋转角。实体固定位于世界 (32, 32)。
+    /// 像素匹配用例使用用例名对应的黄金参考图。
     /// </summary>
-    public sealed record ShapeCase(Shape Shape, Probe[] Probes);
+    public sealed record ShapeCase(Shape Shape, Probe[] Probes, float Rotation = 0f);
 
     /// <summary>
     /// 默认精灵的尺寸等于 8×8 纹理使缩放为一，关闭 billboard。
@@ -262,7 +291,7 @@ public class DrawSpritesAndShapesTests
                 ? null
                 : new TextureRegion(texture, data.Bounds, data.Anchor);
             var world = World.Create();
-            RenderEntities.AddCamera(world, data.Settings, WorldToNdc);
+            RenderEntities.AddCamera(world, data.Settings, WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(data.Sprite with { Texture = region });
 
@@ -333,7 +362,7 @@ public class DrawSpritesAndShapesTests
                 ? null
                 : new TextureRegion(texture, data.Bounds, data.Anchor);
             var world = World.Create();
-            RenderEntities.AddCamera(world, data.Settings, WorldToNdc);
+            RenderEntities.AddCamera(world, data.Settings, WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(data.Sprite with { Texture = region });
 
@@ -412,6 +441,21 @@ public class DrawSpritesAndShapesTests
                         Billboard = false,
                     },
                     []
+                )
+            },
+            {
+                "按旋转摆放圆弧",
+                new ShapeCase(
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0.3f, 1.9f),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Billboard = false,
+                    },
+                    [],
+                    0.7f
                 )
             },
             {
@@ -584,17 +628,260 @@ public class DrawSpritesAndShapesTests
     {
         _deviceFixture.Run(() =>
         {
-            // 数据准备阶段，相机与位于 (32, 32) 的实体，实体携带用例给定的形状组件。
+            // 数据准备阶段，相机与位于 (32, 32) 的实体，实体携带用例给定的旋转与形状组件。
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
-            var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
+            var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, data.Rotation);
+            var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0), rotation);
             entity.Add(data.Shape);
 
             // 执行被测功能，绘制一帧并获取像素。
             var pixels = Render(world);
 
-            // 断言整幅像素与人工审核的黄金参考图一致。
+            // 断言实际像素与人工审核的黄金参考图一致。
             _golden.CompareOrGenerate(pixels, caseName);
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 忽略Billboard字段并始终面向屏幕(bool billboard)
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，白色圆弧半径 10、起始角 0.3、扫掠 1.9、厚度 2，位于画面中心；
+            // 实体绕 X 轴旋转半圈，Billboard 字段取用例值。
+            var world = World.Create();
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
+            RenderEntities
+                .AddDrawable(
+                    world,
+                    new Vector3(32, 32, 0),
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI)
+                )
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 10, 0.3f, 1.9f),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Billboard = billboard,
+                    }
+                );
+
+            // 执行被测功能，绘制三维旋转后的形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，Billboard 取 true 或 false 时圆弧都以半径 10、厚度 2 保持平行于屏幕。
+            _golden.CompareOrGenerate(pixels, nameof(忽略Billboard字段并始终面向屏幕));
+        });
+    }
+
+    [Fact]
+    public void 按WorldToScreenHorizontalScale缩放世界空间形状()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，世界 X/Y 轴均映射为两倍屏幕像素的均匀投影下，实体位于世界 (16, 16)。
+            // 白色圆环半径 10、描边厚度 2、偏移 1，虚线每段长度与间隔均为 2，参数采用世界单位。
+            var zoomedWorldToNdc = Matrix.CreateOrthographicOffCenter(
+                0,
+                Size / 2,
+                0,
+                Size / 2,
+                -1,
+                1
+            );
+            var world = World.Create();
+            RenderEntities.AddCamera(world, new RenderSettings(), zoomedWorldToNdc, ScreenToNdc);
+            RenderEntities
+                .AddDrawable(world, new Vector3(16, 16, 0))
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        BorderOffset = 1,
+                        Dash = new DashStyle(2, 2),
+                        Billboard = true,
+                    }
+                );
+
+            // 执行被测功能，绘制世界 X/Y 轴均映射为两倍屏幕像素的均匀投影下的世界空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，圆心在屏幕 (32, 32)，圆环中线半径 22、厚度 4，
+            // 虚线每段长度与间隔均为 4 个屏幕像素。
+            _golden.CompareOrGenerate(
+                pixels,
+                nameof(按WorldToScreenHorizontalScale缩放世界空间形状)
+            );
+        });
+    }
+
+    [Fact]
+    public void 按非均匀投影缩放世界空间形状()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，世界 X 轴映射为一比一屏幕像素、Y 轴映射为半倍屏幕像素，
+            // 实体位于世界 (16, 16)，白色实心矩形在 Shape 局部坐标中的偏移为 (2, 0)、尺寸为 8×4。
+            var nonUniformWorldToNdc = Matrix.CreateOrthographicOffCenter(
+                0,
+                Size,
+                0,
+                Size * 2,
+                -1,
+                1
+            );
+            var world = World.Create();
+            RenderEntities.AddCamera(
+                world,
+                new RenderSettings(),
+                nonUniformWorldToNdc,
+                ScreenToNdc
+            );
+            RenderEntities
+                .AddDrawable(world, new Vector3(16, 16, 0))
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(new Vector2(2, 0), new Vector2(8, 4)),
+                        Fill = Color.White,
+                        Billboard = true,
+                    }
+                );
+
+            // 执行被测功能，绘制非均匀投影下的世界空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，矩形中心在屏幕 (22, 55)，尺寸为 8×2。
+            _golden.CompareOrGenerate(pixels, nameof(按非均匀投影缩放世界空间形状));
+        });
+    }
+
+    [Fact]
+    public void 按非均匀投影缩放世界空间椭圆()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，世界 X 轴映射为一比一屏幕像素、Y 轴映射为半倍屏幕像素，
+            // 实体位于世界 (16, 16)，白色实心椭圆中心在 Shape 局部坐标原点，横半径 8、纵半径 4。
+            var nonUniformWorldToNdc = Matrix.CreateOrthographicOffCenter(
+                0,
+                Size,
+                0,
+                Size * 2,
+                -1,
+                1
+            );
+            var world = World.Create();
+            RenderEntities.AddCamera(
+                world,
+                new RenderSettings(),
+                nonUniformWorldToNdc,
+                ScreenToNdc
+            );
+            RenderEntities
+                .AddDrawable(world, new Vector3(16, 16, 0))
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Ellipse(Vector2.Zero, 8, 4),
+                        Fill = Color.White,
+                        Billboard = true,
+                    }
+                );
+
+            // 执行被测功能，绘制非均匀投影下的世界空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，椭圆中心在屏幕 (16, 56)，横半径 8、纵半径 2。
+            _golden.CompareOrGenerate(pixels, nameof(按非均匀投影缩放世界空间椭圆));
+        });
+    }
+
+    [Fact]
+    public void 按WorldToScreenHorizontalScale缩放世界空间文本()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，世界 X/Y 轴均映射为两倍屏幕像素的均匀投影下，实体位于世界 (16, 16)。
+            // 白色文本「S」字号 10、居中对齐，红色阴影偏移 (1, 2)，参数采用世界单位。
+            var zoomedWorldToNdc = Matrix.CreateOrthographicOffCenter(
+                0,
+                Size / 2,
+                0,
+                Size / 2,
+                -1,
+                1
+            );
+            var world = World.Create();
+            RenderEntities.AddCamera(world, new RenderSettings(), zoomedWorldToNdc, ScreenToNdc);
+            RenderEntities
+                .AddDrawable(world, new Vector3(16, 16, 0))
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Text(
+                            Vector2.Zero,
+                            "S",
+                            10,
+                            LoadFont(),
+                            Shape.TextAlignment.Center,
+                            Color.Red,
+                            new Vector2(1, 2)
+                        ),
+                        Fill = Color.White,
+                        Billboard = true,
+                    }
+                );
+
+            // 执行被测功能，绘制世界 X/Y 轴均映射为两倍屏幕像素的均匀投影下的世界空间文本。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，文本对齐点位于屏幕 (32, 32)，字号为 20 像素，
+            // 阴影偏移为屏幕 (2, -4)。
+            _golden.CompareOrGenerate(
+                pixels,
+                nameof(按WorldToScreenHorizontalScale缩放世界空间文本)
+            );
+        });
+    }
+
+    [Fact]
+    public void 按实体旋转变换世界空间形状的局部坐标位置()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，白色实心矩形在 Shape 局部坐标中的位置为 (2, 0)、尺寸为 8×4。
+            // 实体位于世界 (32, 32) 并绕 Z 轴旋转四分之一圈。
+            var world = World.Create();
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
+            RenderEntities
+                .AddDrawable(
+                    world,
+                    new Vector3(32, 32, 0),
+                    Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)
+                )
+                .Add(
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(new Vector2(2, 0), new Vector2(8, 4)),
+                        Fill = Color.White,
+                        Billboard = true,
+                    }
+                );
+
+            // 执行被测功能，绘制世界空间形状。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，矩形中心在屏幕 (30, 26)，长边竖直。
+            _golden.CompareOrGenerate(pixels, nameof(按实体旋转变换世界空间形状的局部坐标位置));
         });
     }
 
@@ -605,7 +892,7 @@ public class DrawSpritesAndShapesTests
         {
             // 数据准备阶段，红色填充半径 8 圆，实体位于 (32, 32)，圆心像素应为红色。
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(
                 new Shape
@@ -640,7 +927,7 @@ public class DrawSpritesAndShapesTests
             texture.SetData(pixels);
             var region = new TextureRegion(texture, new Rectangle(0, 0, 4, 8), new Vector2(2, 4));
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(
                 new Sprite
@@ -669,7 +956,7 @@ public class DrawSpritesAndShapesTests
             using var texture = SyntheticTextures.SolidTexture(device, 8, 8, Color.White);
             var region = new TextureRegion(texture, new Rectangle(0, 0, 8, 8), new Vector2(4, 4));
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(
                 new Sprite
@@ -698,26 +985,16 @@ public class DrawSpritesAndShapesTests
         });
     }
 
-    [Fact(
-        Skip = "世界文本路径上下镜像（DrawString 按 Y 向下排字而世界投影 Y 向上），待修复后启用并生成正确真值。"
-    )]
+    [Fact]
     public void 匹配文本渲染图像()
     {
         _deviceFixture.Run(() =>
         {
             // 数据准备阶段，白色文本「SolarMax」，字号 10，左上对齐于 (0,0)，实体位于世界 (4, 40)，
             // 使整串字形落在画面内。
-            var fontBytes = File.ReadAllBytes(
-                Path.Combine(
-                    AppContext.BaseDirectory,
-                    "TestData",
-                    "DrawSpritesAndShapesTests",
-                    "Downlink.ttf"
-                )
-            );
-            var font = new ShapeFont(fontBytes);
+            var font = LoadFont();
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(4, 40, 0));
             entity.Add(
                 new Shape
@@ -731,8 +1008,42 @@ public class DrawSpritesAndShapesTests
             // 执行被测功能，绘制一帧并获取像素。
             var pixels = Render(world);
 
-            // 断言整幅像素与人工审核的黄金参考图一致。
+            // 断言实际像素与黄金参考图一致，整串「SolarMax」位于画面内且字形保持正向。
             _golden.CompareOrGenerate(pixels, nameof(匹配文本渲染图像));
+        });
+    }
+
+    [Fact]
+    public void 匹配旋转文本渲染图像()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，白色文本「SolarMax」，字号 10，居中对齐，实体位于世界 (32, 32)
+            // 并绕 Z 轴旋转 0.7 弧度，文本绕自身对齐点旋转后落在画面内。
+            var world = World.Create();
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
+            var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.7f);
+            var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0), rotation);
+            entity.Add(
+                new Shape
+                {
+                    Geometry = new Shape.Text(
+                        Vector2.Zero,
+                        "SolarMax",
+                        10,
+                        LoadFont(),
+                        Shape.TextAlignment.Center
+                    ),
+                    Fill = Color.White,
+                    Billboard = false,
+                }
+            );
+
+            // 执行被测功能，绘制一帧并获取像素。
+            var pixels = Render(world);
+
+            // 断言实际像素与黄金参考图一致，文本绕自身中心顺时针旋转约 40°，字形保持正向。
+            _golden.CompareOrGenerate(pixels, nameof(匹配旋转文本渲染图像));
         });
     }
 
@@ -752,7 +1063,7 @@ public class DrawSpritesAndShapesTests
             );
             var region = new TextureRegion(texture, new Rectangle(0, 0, 8, 8), new Vector2(4, 4));
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var first = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             first.Add(
                 new Sprite
@@ -793,7 +1104,7 @@ public class DrawSpritesAndShapesTests
             using var texture = SyntheticTextures.PatternTexture(device, 16, 8, PatternBackground);
             var region = new TextureRegion(texture, new Rectangle(0, 0, 16, 8), new Vector2(8, 4));
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = world.Create();
             entity.Add(
                 new AbsoluteTransform(
@@ -839,7 +1150,7 @@ public class DrawSpritesAndShapesTests
                 new Vector2(4, 4)
             );
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var red = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             red.Add(
                 new Sprite
@@ -878,7 +1189,7 @@ public class DrawSpritesAndShapesTests
             using var texture = SyntheticTextures.SolidTexture(device, 8, 8, Color.White);
             var region = new TextureRegion(texture, new Rectangle(0, 0, 8, 8), new Vector2(4, 4));
             var world = World.Create();
-            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc);
+            RenderEntities.AddCamera(world, new RenderSettings(), WorldToNdc, ScreenToNdc);
             var entity = RenderEntities.AddDrawable(world, new Vector3(32, 32, 0));
             entity.Add(
                 new Sprite
