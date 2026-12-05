@@ -1,0 +1,6 @@
+{
+  "entities": [
+    { "$id": "probe", "$base": "probe" },
+    { "$id": "dependent", "$base": "dependent", "requirement": "probe" }
+  ]
+}

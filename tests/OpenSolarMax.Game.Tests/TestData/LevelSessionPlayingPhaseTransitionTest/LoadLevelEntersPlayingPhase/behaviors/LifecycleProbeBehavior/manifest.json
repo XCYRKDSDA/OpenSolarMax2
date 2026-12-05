@@ -1,0 +1,10 @@
+{
+  "type": "behavior",
+  "fullName": "LifecycleProbeBehavior",
+  "shortName": "生命周期探针行为模组",
+  "author": "tests",
+  "version": "1.0",
+  "description": "提供用于记录关卡生命周期阶段的测试探针",
+  "link": "https://example.invalid",
+  "assembly": "LifecycleProbeBehavior.dll"
+}
