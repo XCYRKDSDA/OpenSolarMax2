@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Sessions;
 
@@ -92,21 +93,21 @@ internal partial class LevelPlayViewModel : ViewModelBase
 
         if (_autoExitHandled)
             return;
+
+        var exiting = false;
         World.Query(
-            new QueryDescription().WithAll<LevelExitState>(),
-            (ref LevelExitState state) =>
-            {
-                if (state.ShouldExit && !_autoExitHandled)
-                {
-                    var cleared = _viewEntity.Get<LevelClearState>().Status == ClearStatus.Cleared;
-                    _autoExitHandled = true;
-                    var query = cleared
-                        ? new Dictionary<string, object> { ["reveal"] = _levelIndex + 1 }
-                        : null;
-                    UiServices.ScreenManager.Backward(query: query);
-                }
-            }
+            new QueryDescription().WithAll<LevelLifecycleState>(),
+            (ref LevelLifecycleState state) => exiting = state.Phase == LevelPhase.Exiting
         );
+        if (!exiting)
+            return;
+
+        var cleared = _viewEntity.Get<LevelClearState>().Status == ClearStatus.Cleared;
+        _autoExitHandled = true;
+        var query = cleared
+            ? new Dictionary<string, object> { ["reveal"] = _levelIndex + 1 }
+            : null;
+        UiServices.ScreenManager.Backward(query: query);
     }
 
     public override void Dispose()

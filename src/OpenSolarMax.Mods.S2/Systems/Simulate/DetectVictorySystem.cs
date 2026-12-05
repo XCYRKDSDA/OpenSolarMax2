@@ -20,9 +20,20 @@ namespace OpenSolarMax.Mods.S2.Systems;
     ReadCurr(typeof(InTeam.AsAffiliate)),
     ReadCurr(typeof(Colonizable)),
     ReadCurr(typeof(ColonizationState)),
-    Calc(typeof(Victory))
+    Calc(typeof(Victory)),
+    Calc(typeof(LevelLifecycleState))
 ]
-[ExecuteAfter(typeof(ApplyAnimationSystem), "默认动画系统优先执行", typeof(Victory))]
+[ExecuteAfter(
+    typeof(ApplyAnimationSystem),
+    "默认动画系统优先执行",
+    typeof(Victory),
+    typeof(LevelLifecycleState)
+)]
+[ExecuteAfter(
+    typeof(TriggerDilatorConversionSystem),
+    "转化结局优先于默认胜利判定",
+    typeof(LevelLifecycleState)
+)]
 public sealed partial class DetectVictorySystem(
     World world,
     [Section("systems:victory")] IConfiguration configs
@@ -80,6 +91,15 @@ public sealed partial class DetectVictorySystem(
 
     public void Update()
     {
+        // 只在关卡的 Playing 阶段执行操作
+        var isPlaying = false;
+        world.Query(
+            new QueryDescription().WithAll<LevelLifecycleState>(),
+            (ref LevelLifecycleState state) => isPlaying = state.Phase == LevelPhase.Playing
+        );
+        if (!isPlaying)
+            return;
+
         var hasVictory = false;
         CheckVictoryAlreadyDetectedQuery(world, ref hasVictory);
         if (hasVictory)
@@ -92,12 +112,15 @@ public sealed partial class DetectVictorySystem(
             return;
 
         var winner = survivingTeams[0];
-
         var enemyNodes = new List<Entity>();
         FindEnemyNodesQuery(world, winner, enemyNodes);
         if (enemyNodes.Count > 0)
             return;
 
         winner.Get<Victory>().HasWon = true;
+        world.Set(
+            new QueryDescription().WithAll<LevelLifecycleState>(),
+            new LevelLifecycleState { Phase = LevelPhase.Finished }
+        );
     }
 }

@@ -5,7 +5,6 @@ using Arch.System.SourceGenerator;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
-using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Mods.Common.Systems;
 using OpenSolarMax.Mods.Common.Systems.Timing;
 using OpenSolarMax.Mods.S2.Components;
@@ -18,13 +17,14 @@ public sealed partial class LevelExitCountDownSystem(World world)
     : CountDownSystemBase<LevelExitTimer>(world) { }
 
 [SimulateSystem, LateUpdate]
-[
-    ReadCurr(typeof(LevelExitTimer)),
-    Calc(typeof(LevelExitState)),
-    ReadCurr(typeof(ViewTag)),
-    DelayedCalc
-]
-[ExecuteAfter(typeof(ApplyAnimationSystem), "默认动画系统优先执行", typeof(LevelExitState))]
+[ReadCurr(typeof(LevelExitTimer)), Calc(typeof(LevelLifecycleState)), DelayedCalc]
+[ExecuteAfter(typeof(ApplyAnimationSystem), "默认动画系统优先执行", typeof(LevelLifecycleState))]
+[ExecuteAfter(
+    typeof(TriggerDilatorConversionSystem),
+    "结局确认先于退出计时",
+    typeof(LevelLifecycleState)
+)]
+[ExecuteAfter(typeof(DetectVictorySystem), "结局确认先于退出计时", typeof(LevelLifecycleState))]
 public sealed partial class LevelExitSystem(World world) : IDelayedCalcSystem
 {
     [Query]
@@ -46,10 +46,14 @@ public sealed partial class LevelExitSystem(World world) : IDelayedCalcSystem
         if (expired.Count == 0)
             return;
 
-        // 计时结束，设置退出信号
+        // 计时结束，关卡进入退出阶段
         world.Query(
-            new QueryDescription().WithAll<ViewTag, LevelExitState>(),
-            (ref LevelExitState state) => state.ShouldExit = true
+            new QueryDescription().WithAll<LevelLifecycleState>(),
+            (ref LevelLifecycleState state) =>
+            {
+                if (state.Phase == LevelPhase.Finished)
+                    state.Phase = LevelPhase.Exiting;
+            }
         );
 
         foreach (var entity in expired)
