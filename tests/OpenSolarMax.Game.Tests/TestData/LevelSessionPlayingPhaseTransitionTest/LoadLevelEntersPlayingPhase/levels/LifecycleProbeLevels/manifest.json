@@ -6,6 +6,9 @@
   "version": "1.0",
   "description": "提供用于验证关卡加载阶段生命周期的最小测试关卡",
   "link": "https://example.invalid",
+  "backgroundScrolling": {
+    "firstFocus": 0
+  },
   "dependencies": {
     "behaviors": [ "LifecycleProbeBehavior" ]
   }
