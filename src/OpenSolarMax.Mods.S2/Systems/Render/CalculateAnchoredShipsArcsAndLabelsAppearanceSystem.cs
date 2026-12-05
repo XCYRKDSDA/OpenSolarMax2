@@ -114,7 +114,7 @@ public sealed partial class CalculateAnchoredShipsArcsAndLabelsAppearanceSystem(
 
         shape.Geometry = new Shape.Arc(
             Vector2.Zero,
-            size.Radius * _ringRadiusFactor * projection.Scale,
+            size.Radius * _ringRadiusFactor * projection.WorldToScreenHorizontalScale,
             startAngle,
             sweepAngle
         );
@@ -150,7 +150,7 @@ public sealed partial class CalculateAnchoredShipsArcsAndLabelsAppearanceSystem(
             index,
             display.Parties.Length,
             size.Radius,
-            projection.Scale
+            projection.WorldToScreenHorizontalScale
         );
 
         shape.Geometry = new Shape.Text(

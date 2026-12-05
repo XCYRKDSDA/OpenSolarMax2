@@ -114,7 +114,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         var relation = relationship.Copy;
         ref readonly var projection = ref relation.View.Get<Projection>();
 
-        shape.Geometry = MakeRingGeometry(relation.Planet, projection.Scale);
+        shape.Geometry = MakeRingGeometry(relation.Planet, projection.WorldToScreenHorizontalScale);
         shape.Fill = Color.Transparent;
         shape.Border = CalculateRingColor(relation.Planet, relation.View);
         shape.BorderThickness = _ringThickness;
@@ -132,7 +132,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         var relation = relationship.Copy;
         ref readonly var projection = ref relation.View.Get<Projection>();
 
-        shape.Geometry = MakeRingGeometry(relation.Planet, projection.Scale);
+        shape.Geometry = MakeRingGeometry(relation.Planet, projection.WorldToScreenHorizontalScale);
         shape.Fill = Color.Transparent;
         shape.Border = CalculateRingColor(relation.Planet, relation.View);
         shape.BorderThickness = _ringThickness;
@@ -170,7 +170,9 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
 
         ref readonly var projection = ref view.Get<Projection>();
 
-        var startRadius = CalculateRingRadius(source.Planet, projection.Scale) + _ringOffset;
+        var startRadius =
+            CalculateRingRadius(source.Planet, projection.WorldToScreenHorizontalScale)
+            + _ringOffset;
 
         // 计算目标位置和目标选择圈尺寸
         ref readonly var targetPose = ref target.Target.Get<AbsoluteTransform>();
@@ -179,7 +181,8 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
 
         // 目标可能是天体，也可能是视图的光标；通过参考尺寸组件决定线段终点与圈边缘的距离
         var endRadius = target.Target.Has<ReferenceSize>()
-            ? CalculateRingRadius(target.Target, projection.Scale) + _ringOffset
+            ? CalculateRingRadius(target.Target, projection.WorldToScreenHorizontalScale)
+                + _ringOffset
             : 0f;
 
         // 根据可达性设置颜色

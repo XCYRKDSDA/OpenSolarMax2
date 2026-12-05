@@ -70,8 +70,9 @@ public sealed partial class CalculateHoverGlowAppearanceSystem(
         ref readonly var sprite = ref relation.PointedEntity.Get<Sprite>();
         ref readonly var projection = ref relation.View.Get<Projection>();
 
-        var outerRadius = size.Radius * _radiusMultiplier * projection.Scale + _offset;
-        var innerRadius = size.Radius * _innerFactor * projection.Scale;
+        var outerRadius =
+            size.Radius * _radiusMultiplier * projection.WorldToScreenHorizontalScale + _offset;
+        var innerRadius = size.Radius * _innerFactor * projection.WorldToScreenHorizontalScale;
 
         shape.Geometry = new Shape.Circle(Vector2.Zero, outerRadius);
         shape.Fill = new Gradient(
