@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{fbf25154-9458-409c-b1b9-d997ddf3a5c7}">
+		<property name="assetPath">
+			<value>boss_ready.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>2.9518367346938774</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fb880bf5-e8a9-4773-8700-ba4074067395}</destination>
+		</relationship>
+	</object>
+</objects>

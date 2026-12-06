@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{bdcbab43-0571-4f44-a898-e1f77da51d67}">
+		<property name="assetPath">
+			<value>laser.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>0.88816326530612244</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fb880bf5-e8a9-4773-8700-ba4074067395}</destination>
+		</relationship>
+	</object>
+</objects>
