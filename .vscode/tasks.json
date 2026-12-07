@@ -44,20 +44,6 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "label": "publish OpenSolarMax.Levels.S3",
-            "type": "process",
-            "command": "dotnet",
-            "args": [
-                "publish",
-                "levels/OpenSolarMax.Levels.S3/OpenSolarMax.Levels.S3.csproj",
-                "-c",
-                "Debug",
-                "-o",
-                "publish/levels/OpenSolarMax.Levels.S3"
-            ],
-            "problemMatcher": "$msCompile"
-        },
-        {
             "label": "build OpenSolarMax.Launcher",
             "type": "process",
             "command": "dotnet",
@@ -71,8 +57,7 @@
             "dependsOn": [
                 "publish OpenSolarMax.Mods.Common",
                 "publish OpenSolarMax.Mods.S2",
-                "publish OpenSolarMax.Levels.S2",
-                "publish OpenSolarMax.Levels.S3"
+                "publish OpenSolarMax.Levels.S2"
             ],
             "problemMatcher": "$msCompile",
             "group": "build"
