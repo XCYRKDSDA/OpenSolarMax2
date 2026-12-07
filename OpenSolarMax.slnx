@@ -11,6 +11,10 @@
   <Project Path="src/OpenSolarMax.Mods.Common.SourceGenerators/OpenSolarMax.Mods.Common.SourceGenerators.csproj" />
   <Project Path="src/OpenSolarMax.Mods.Common/OpenSolarMax.Mods.Common.csproj" />
   <Project Path="src/OpenSolarMax.Mods.S2/OpenSolarMax.Mods.S2.csproj" />
+  <Folder Name="/levels/">
+    <Project Path="levels/OpenSolarMax.Levels.S2/OpenSolarMax.Levels.S2.csproj" />
+    <Project Path="levels/OpenSolarMax.Levels.S3/OpenSolarMax.Levels.S3.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OpenSolarMax.Ecs.Tests/OpenSolarMax.Ecs.Tests.csproj" />
     <Project Path="tests/OpenSolarMax.TestFixtures/OpenSolarMax.TestFixtures.csproj" />

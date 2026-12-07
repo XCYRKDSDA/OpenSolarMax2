@@ -1,15 +1,57 @@
 <Project>
   <ItemGroup>
     <AvailableItemName Include="GameContent" />
+    <AvailableItemName Include="FmodProject" />
     <CompilerVisibleProperty Include="OSMContentPaths" />
   </ItemGroup>
 
-  <Target Name="ProcessGameContent" BeforeTargets="PrepareForBuild">
+  <PropertyGroup>
+    <FmodStudioCli>fmodstudiocl</FmodStudioCli>
+  </PropertyGroup>
+
+  <Target Name="BuildFmodProject" Condition="'@(FmodProject)' != ''">
+    <PropertyGroup>
+      <FmodOutputPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))</FmodOutputPath>
+      <FmodOutputPathJs>$([System.String]::Copy('$(FmodOutputPath)').Replace('\', '/'))</FmodOutputPathJs>
+      <FmodDestinationPath>%(FmodProject.DestinationPath)</FmodDestinationPath>
+    </PropertyGroup>
+    <MakeDir Directories="$(FmodOutputPath)" />
+    <WriteLinesToFile
+      File="$(FmodOutputPath)/build.js"
+      Lines="studio.project.workspace.builtBanksOutputDirectory = &quot;$(FmodOutputPathJs)&quot;"
+      Overwrite="true"
+    />
+    <Exec
+      Command="&quot;$(FmodStudioCli)&quot; -build -platforms Desktop -script &quot;$(FmodOutputPath)/build.js&quot; &quot;%(FmodProject.FullPath)&quot;"
+      WorkingDirectory="$(MSBuildThisFileDirectory)"
+    />
     <ItemGroup>
+      <GameContent Include="$(FmodOutputPath)/Desktop/*.bank">
+        <FmodBank>true</FmodBank>
+        <FmodDestinationPath>$(FmodDestinationPath)</FmodDestinationPath>
+      </GameContent>
+      <GameContent Condition="'%(GameContent.FmodBank)' == 'true' and '%(GameContent.FmodDestinationPath)' != ''">
+        <TargetPath>%(GameContent.FmodDestinationPath)/%(GameContent.Filename)%(GameContent.Extension)</TargetPath>
+      </GameContent>
+      <GameContent Condition="'%(GameContent.FmodBank)' == 'true' and '%(GameContent.FmodDestinationPath)' == ''">
+        <TargetPath>%(GameContent.Filename)%(GameContent.Extension)</TargetPath>
+      </GameContent>
+    </ItemGroup>
+  </Target>
+
+  <Target
+    Name="ProcessGameContent"
+    BeforeTargets="PrepareForBuild"
+    DependsOnTargets="BuildFmodProject"
+  >
+    <ItemGroup>
+      <GameContent Condition="'%(GameContent.TargetPath)' == ''">
+        <TargetPath>%(GameContent.Identity)</TargetPath>
+      </GameContent>
       <None Include="@(GameContent)" CopyToOutputDirectory="Always" />
     </ItemGroup>
     <PropertyGroup>
-      <OSMContentPaths>@(GameContent->'%(FullPath)', ',')</OSMContentPaths>
+      <OSMContentPaths>@(GameContent->'%(TargetPath)', ',')</OSMContentPaths>
     </PropertyGroup>
   </Target>
 </Project>
