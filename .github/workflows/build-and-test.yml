@@ -15,6 +15,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
+          lfs: true
 
       # 版本由 global.json 固定；此步确保所需 SDK 已安装，以防镜像未预装
       - name: 确保 .NET SDK 已安装
@@ -22,21 +23,37 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # 图形测试经 Mesa llvmpipe 软件渲染，需要 mesa 驱动与虚拟显示
-      - name: 安装图形测试所需的系统库
-        run: sudo apt-get update && sudo apt-get install -y libgl1 libglx-mesa0 libgl1-mesa-dri xvfb
+      # 图形测试经 Mesa llvmpipe 软件渲染，需要 mesa 驱动与虚拟显示；
+      # FMOD Studio 的 AppImage 中依赖不全，需要额外补装
+      - name: 安装构建与测试时所需的系统库
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1 libglx-mesa0 libgl1-mesa-dri xvfb \
+            libglib2.0-0t64 libegl1 libfontconfig1 libx11-6 libxkbcommon0 \
+            libfreetype6 libgssapi-krb5-2 libnss3 libnspr4 libxcomposite1 \
+            libxdamage1 libxext6 libxfixes3 libxrender1 libxrandr2 libxtst6 \
+            libexpat1 libdrm2 libxi6 libasound2t64 libdbus-1-3 libxshmfence1 \
+            libxkbfile1 libxcursor1
 
       - name: 还原
+        env:
+          FMOD_USERNAME: ${{ secrets.FMOD_USERNAME }}
+          FMOD_PASSWORD: ${{ secrets.FMOD_PASSWORD }}
         run: |
           dotnet tool restore
           dotnet restore OpenSolarMax.slnx
 
       # 构建时复用还原产物，发布与测试复用构建产物
       - name: 构建
+        env:
+          # 运行器没有显示服务器，fmodstudiocl 使用 Qt 的 minimal 平台
+          QT_QPA_PLATFORM: minimal
         run: |
           dotnet build OpenSolarMax.slnx -c Release --no-restore
           dotnet publish src/OpenSolarMax.Mods.Common/OpenSolarMax.Mods.Common.csproj -c Release --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.Common
           dotnet publish src/OpenSolarMax.Mods.S2/OpenSolarMax.Mods.S2.csproj -c Release --no-restore --no-build -o publish/mods/OpenSolarMax.Mods.S2
+          dotnet publish levels/OpenSolarMax.Levels.S2/OpenSolarMax.Levels.S2.csproj -c Release --no-restore --no-build -o publish/levels/OpenSolarMax.Levels.S2
 
       # runner 无显示服务器，用 xvfb-run 提供虚拟显示
       - name: 测试

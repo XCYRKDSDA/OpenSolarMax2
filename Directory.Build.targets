@@ -5,9 +5,8 @@
     <CompilerVisibleProperty Include="OSMContentPaths" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <FmodStudioCli>fmodstudiocl</FmodStudioCli>
-  </PropertyGroup>
+  <!-- FMOD Studio 工具链的获取（版本唯一来源 + 还原阶段跨平台下载）在独立文件里 -->
+  <Import Project="$(MSBuildThisFileDirectory)FmodStudio.targets" />
 
   <Target Name="BuildFmodProject" Condition="'@(FmodProject)' != ''">
     <PropertyGroup>
