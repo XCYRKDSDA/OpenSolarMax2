@@ -36,10 +36,13 @@ jobs:
             libexpat1 libdrm2 libxi6 libasound2t64 libdbus-1-3 libxshmfence1 \
             libxkbfile1 libxcursor1
 
-      - name: 还原
+      - name: 获取 FMOD Studio 工具链
         env:
           FMOD_USERNAME: ${{ secrets.FMOD_USERNAME }}
           FMOD_PASSWORD: ${{ secrets.FMOD_PASSWORD }}
+        run: dotnet run scripts/restore-fmod-studio.cs
+
+      - name: 还原
         run: |
           dotnet tool restore
           dotnet restore OpenSolarMax.slnx

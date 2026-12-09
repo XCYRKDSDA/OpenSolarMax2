@@ -5,8 +5,36 @@
     <CompilerVisibleProperty Include="OSMContentPaths" />
   </ItemGroup>
 
-  <!-- FMOD Studio 工具链的获取（版本唯一来源 + 还原阶段跨平台下载）在独立文件里 -->
-  <Import Project="$(MSBuildThisFileDirectory)FmodStudio.targets" />
+  <!-- FMOD Studio 工具链：版本唯一来源是仓库根 global.json 的 custom-tools.fmodstudio；
+       下载由独立脚本 scripts/restore-fmod-studio.cs 完成，这里只推导构建 bank 所需的命令行位置。 -->
+  <PropertyGroup>
+    <_FmodGlobalJson>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)global.json'))</_FmodGlobalJson>
+    <FmodStudioVersion>$([System.Text.RegularExpressions.Regex]::Match($(_FmodGlobalJson), '&quot;fmodstudio&quot;\s*:\s*&quot;([^&quot;]+)&quot;').Groups[1].Value)</FmodStudioVersion>
+  </PropertyGroup>
+
+  <!-- 缓存根目录：Windows 用 LOCALAPPDATA；其余遵循 XDG，XDG_CACHE_HOME 非空则用它，否则 $HOME/.cache -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <FmodStudioCacheHome>$(LOCALAPPDATA)</FmodStudioCacheHome>
+  </PropertyGroup>
+  <PropertyGroup Condition="!$([MSBuild]::IsOSPlatform('Windows'))">
+    <FmodStudioCacheHome>$(HOME)/.cache</FmodStudioCacheHome>
+    <FmodStudioCacheHome Condition="'$(XDG_CACHE_HOME)' != ''"
+      >$(XDG_CACHE_HOME)</FmodStudioCacheHome
+    >
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- 按版本命名目录：fmodstudiocl 无 -version 选项，版本一致性由目录名保证 -->
+    <FmodStudioHome>$([MSBuild]::NormalizePath('$(FmodStudioCacheHome)/opensolarmax-dev-tools/fmodstudio/$(FmodStudioVersion)'))</FmodStudioHome>
+  </PropertyGroup>
+
+  <!-- 命令行位置按操作系统不同：Linux 是 AppImage 解包后的 squashfs-root，Windows 是安装目录根部。 -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <FmodStudioCli>$([MSBuild]::NormalizePath('$(FmodStudioHome)/squashfs-root/usr/bin/fmodstudiocl'))</FmodStudioCli>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <FmodStudioCli>$([MSBuild]::NormalizePath('$(FmodStudioHome)/fmodstudiocl.exe'))</FmodStudioCli>
+  </PropertyGroup>
 
   <!-- 汇总 FMOD 工程编译的增量输入：工程文件、素材、元数据。
        通配符与 %( ) 批处理只有放在目标内的 ItemGroup 里才会展开成具体文件清单，
@@ -29,6 +57,14 @@
     Inputs="@(_FmodBuildInput)"
     Outputs="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))/build.stamp"
   >
+    <Error
+      Condition="'$(FmodStudioVersion)' == ''"
+      Text="global.json 里没有 custom-tools.fmodstudio：无法确定 FMOD Studio 版本。"
+    />
+    <Error
+      Condition="!Exists('$(FmodStudioCli)')"
+      Text="FMOD Studio 工具链未就绪。请先运行：dotnet run scripts/restore-fmod-studio.cs（需要 FMOD_USERNAME 与 FMOD_PASSWORD）。"
+    />
     <PropertyGroup>
       <FmodOutputPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))</FmodOutputPath>
       <FmodOutputPathJs>$([System.String]::Copy('$(FmodOutputPath)').Replace('\', '/'))</FmodOutputPathJs>

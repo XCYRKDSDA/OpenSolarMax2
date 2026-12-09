@@ -6,5 +6,8 @@
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
+  },
+  "custom-tools": {
+    "fmodstudio": "2.03.12"
   }
 }

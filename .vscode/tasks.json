@@ -2,6 +2,16 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "restore fmod studio",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "run",
+                "scripts/restore-fmod-studio.cs"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "publish OpenSolarMax.Mods.Common",
             "type": "process",
             "command": "dotnet",
