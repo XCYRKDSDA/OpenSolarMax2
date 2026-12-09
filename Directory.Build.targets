@@ -8,11 +8,30 @@
   <!-- FMOD Studio 工具链的获取（版本唯一来源 + 还原阶段跨平台下载）在独立文件里 -->
   <Import Project="$(MSBuildThisFileDirectory)FmodStudio.targets" />
 
-  <Target Name="BuildFmodProject" Condition="'@(FmodProject)' != ''">
+  <!-- 汇总 FMOD 工程编译的增量输入：工程文件、素材、元数据。
+       通配符与 %( ) 批处理只有放在目标内的 ItemGroup 里才会展开成具体文件清单，
+       写进 Inputs 属性不会被展开；故先用一个目标汇总，供 BuildFmodProject 比较。 -->
+  <Target Name="CollectFmodBuildInputs" Condition="'@(FmodProject)' != ''">
+    <ItemGroup>
+      <_FmodBuildInput Include="%(FmodProject.FullPath)" />
+      <_FmodBuildInput Include="%(FmodProject.RelativeDir)Assets/**/*" />
+      <_FmodBuildInput Include="%(FmodProject.RelativeDir)Metadata/**/*" />
+    </ItemGroup>
+  </Target>
+
+  <!-- FMOD 工程编译：输入都没有变化时跳过，按 FmodProject 逐项比较。
+       输出用 build.stamp 标记文件而非 bank 本身：bank 文件名由 FMOD 工程确定，
+       以标记文件时间戳做增量依据。 -->
+  <Target
+    Name="BuildFmodProject"
+    Condition="'@(FmodProject)' != ''"
+    DependsOnTargets="CollectFmodBuildInputs"
+    Inputs="@(_FmodBuildInput)"
+    Outputs="$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))/build.stamp"
+  >
     <PropertyGroup>
       <FmodOutputPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))</FmodOutputPath>
       <FmodOutputPathJs>$([System.String]::Copy('$(FmodOutputPath)').Replace('\', '/'))</FmodOutputPathJs>
-      <FmodDestinationPath>%(FmodProject.DestinationPath)</FmodDestinationPath>
     </PropertyGroup>
     <MakeDir Directories="$(FmodOutputPath)" />
     <WriteLinesToFile
@@ -24,6 +43,20 @@
       Command="&quot;$(FmodStudioCli)&quot; -build -platforms Desktop -script &quot;$(FmodOutputPath)/build.js&quot; &quot;%(FmodProject.FullPath)&quot;"
       WorkingDirectory="$(MSBuildThisFileDirectory)"
     />
+    <Touch Files="$(FmodOutputPath)/build.stamp" AlwaysCreate="true" />
+  </Target>
+
+  <!-- 把编译好的 bank 登记为 GameContent：每次构建都执行，
+       编译被增量跳过时也要登记，否则内容不会进入输出。 -->
+  <Target
+    Name="RegisterFmodBanks"
+    Condition="'@(FmodProject)' != ''"
+    DependsOnTargets="BuildFmodProject"
+  >
+    <PropertyGroup>
+      <FmodOutputPath>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)fmod/%(FmodProject.RelativeDir)%(FmodProject.Filename)'))</FmodOutputPath>
+      <FmodDestinationPath>%(FmodProject.DestinationPath)</FmodDestinationPath>
+    </PropertyGroup>
     <ItemGroup>
       <GameContent Include="$(FmodOutputPath)/Desktop/*.bank">
         <FmodBank>true</FmodBank>
@@ -41,7 +74,7 @@
   <Target
     Name="ProcessGameContent"
     BeforeTargets="PrepareForBuild"
-    DependsOnTargets="BuildFmodProject"
+    DependsOnTargets="RegisterFmodBanks"
   >
     <ItemGroup>
       <GameContent Condition="'%(GameContent.TargetPath)' == ''">
