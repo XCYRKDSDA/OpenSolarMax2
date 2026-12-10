@@ -75,9 +75,13 @@
       Lines="studio.project.workspace.builtBanksOutputDirectory = &quot;$(FmodOutputPathJs)&quot;"
       Overwrite="true"
     />
+    <!-- fmodstudiocl 在全新检出（无 .cache 等本地缓存）时会向 stderr 输出逐素材的
+         FSBank error (7) 噪音，但构建成功且退出码为 0；真实失败退出码非 0。
+         故不按 stderr 格式判定错误，只以退出码为准。 -->
     <Exec
       Command="&quot;$(FmodStudioCli)&quot; -build -platforms Desktop -script &quot;$(FmodOutputPath)/build.js&quot; &quot;%(FmodProject.FullPath)&quot;"
       WorkingDirectory="$(MSBuildThisFileDirectory)"
+      IgnoreStandardErrorWarningFormat="true"
     />
     <Touch Files="$(FmodOutputPath)/build.stamp" AlwaysCreate="true" />
   </Target>
