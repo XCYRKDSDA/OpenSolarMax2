@@ -11,6 +11,7 @@ using OpenSolarMax.Game.Utils;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Concepts;
 using OpenSolarMax.Mods.S2.Components;
+using OpenSolarMax.Mods.S2.Utils;
 
 namespace OpenSolarMax.Mods.S2.Concepts;
 
@@ -172,7 +173,10 @@ public class CelestialBodyApplier(
         commandBuffer.Set(in entity, new ReferenceSize { Radius = desc.ReferenceRadius });
 
         // 设置可点选命中半径
-        commandBuffer.Set(in entity, new Pickable { HitRadius = desc.ReferenceRadius });
+        commandBuffer.Set(
+            in entity,
+            new Pickable { HitRadius = CelestialBodyUtils.CalculateHitRadius(desc.ReferenceRadius) }
+        );
 
         // 随机设置同步轨道
         var pitch = (float)random.NextDouble() * (_orbitMaxPitch - _orbitMinPitch) + _orbitMinPitch;
