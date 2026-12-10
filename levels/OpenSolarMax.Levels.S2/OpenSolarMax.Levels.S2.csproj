@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.Build.NoTargets/3.7.134">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <GameContent Include="manifest.json;background.png;S2.svg;Levels\**\*" />
+    <FmodProject Include="Fmod\Levels.S2.fspro">
+      <DestinationPath>Content</DestinationPath>
+    </FmodProject>
+  </ItemGroup>
+</Project>

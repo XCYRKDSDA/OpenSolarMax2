@@ -12,7 +12,7 @@
             },
             "cwd": "${workspaceFolder}",
             "env": {
-                "OSM_LEVEL_MOD_PATHS": "levels",
+                "OSM_LEVEL_MOD_PATHS": "publish/levels",
                 "OSM_BEHAVIOR_MOD_PATHS": "publish/mods"
             }
         }

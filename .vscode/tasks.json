@@ -2,6 +2,16 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "restore fmod studio",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "run",
+                "scripts/restore-fmod-studio.cs"
+            ],
+            "problemMatcher": []
+        },
+        {
             "label": "publish OpenSolarMax.Mods.Common",
             "type": "process",
             "command": "dotnet",
@@ -30,6 +40,20 @@
             "problemMatcher": "$msCompile"
         },
         {
+            "label": "publish OpenSolarMax.Levels.S2",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "publish",
+                "levels/OpenSolarMax.Levels.S2/OpenSolarMax.Levels.S2.csproj",
+                "-c",
+                "Debug",
+                "-o",
+                "publish/levels/OpenSolarMax.Levels.S2"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "build OpenSolarMax.Launcher",
             "type": "process",
             "command": "dotnet",
@@ -42,7 +66,8 @@
             "dependsOrder": "sequence",
             "dependsOn": [
                 "publish OpenSolarMax.Mods.Common",
-                "publish OpenSolarMax.Mods.S2"
+                "publish OpenSolarMax.Mods.S2",
+                "publish OpenSolarMax.Levels.S2"
             ],
             "problemMatcher": "$msCompile",
             "group": "build"

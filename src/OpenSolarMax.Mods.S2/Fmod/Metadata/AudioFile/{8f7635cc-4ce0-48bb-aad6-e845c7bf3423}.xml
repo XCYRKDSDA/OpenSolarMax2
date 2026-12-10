@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{8f7635cc-4ce0-48bb-aad6-e845c7bf3423}">
+		<property name="assetPath">
+			<value>explosion07.ogg</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>2.1812244897959183</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fb880bf5-e8a9-4773-8700-ba4074067395}</destination>
+		</relationship>
+	</object>
+</objects>

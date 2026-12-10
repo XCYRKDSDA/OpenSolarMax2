@@ -1,3 +1,11 @@
+# FMOD Studio
+**/Fmod/.cache/
+**/Fmod/.user/
+**/Fmod/.unsaved/
+**/Fmod/Build/
+**/Fmod/Metadata/ProfilerSession/
+
+# AI
 .codegraph
 .sisyphus
 
