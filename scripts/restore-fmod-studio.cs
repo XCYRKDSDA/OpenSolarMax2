@@ -111,7 +111,7 @@ static void ExtractWindows(string packagePath, string home)
 }
 
 // Linux：AppImage 免安装解包，--appimage-extract 在当前目录产出 squashfs-root，无需 FUSE。
-static void ExtractLinux(string packagePath, string home)
+static async Task ExtractLinux(string packagePath, string home)
 {
     var chmod = new ProcessStartInfo("chmod") { UseShellExecute = false };
     chmod.ArgumentList.Add("+x");
@@ -125,13 +125,18 @@ static void ExtractLinux(string packagePath, string home)
     {
         WorkingDirectory = tmp,
         UseShellExecute = false,
+        RedirectStandardOutput = true,
         RedirectStandardError = true,
     };
     using var proc = Process.Start(psi)!;
-    proc.WaitForExit();
+    // 解包清单（stdout）无诊断价值，排空丢弃以免刷屏；stderr 留作失败诊断。
+    // 两路都异步读取，防止任一管道写满导致子进程阻塞。
+    Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
+    await proc.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
+    await proc.WaitForExitAsync();
     if (proc.ExitCode != 0)
         throw new InvalidOperationException(
-            $"AppImage 解包失败（退出码 {proc.ExitCode}）：{proc.StandardError.ReadToEnd()}"
+            $"AppImage 解包失败（退出码 {proc.ExitCode}）：{await stderrTask}"
         );
 
     string target = Path.Combine(home, "squashfs-root");
@@ -213,7 +218,7 @@ using (lockStream)
     if (isWindows)
         ExtractWindows(packagePath, home);
     else
-        ExtractLinux(packagePath, home);
+        await ExtractLinux(packagePath, home);
 
     if (!File.Exists(cliPath))
         throw new InvalidOperationException($"FMOD Studio {version} 已展开，但缺少 {cliPath}。");
