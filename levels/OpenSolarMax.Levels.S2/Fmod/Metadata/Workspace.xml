@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <objects serializationModel="Studio.02.03.00">
-	<object class="Workspace" id="{c5b7cbe5-16ca-4b8c-b6db-ed2bc1e986fb}">
+	<object class="Workspace" id="{d3aa6d3c-d2d4-4537-af8b-073c1b8eadab}">
 		<relationship name="masterEventFolder">
-			<destination>{2bb0b529-f2ed-4770-88ae-3fc6f118391d}</destination>
+			<destination>{159aea39-5f87-41fc-8eaf-425a40ffc7e2}</destination>
 		</relationship>
 		<relationship name="masterTagFolder">
-			<destination>{d5e7a419-a203-4344-910a-0ca44b1b931a}</destination>
+			<destination>{d181f31b-22f6-4bd4-b2e1-4c82c40dbda3}</destination>
 		</relationship>
 		<relationship name="masterEffectPresetFolder">
-			<destination>{7cfbc98c-f9c6-44a4-ab76-10a0c685ab41}</destination>
+			<destination>{808ecfb9-d295-49b4-abcf-be50d7d3ae0c}</destination>
 		</relationship>
 		<relationship name="masterParameterPresetFolder">
-			<destination>{9a3f3f6c-122f-4082-b67a-da949fd8683a}</destination>
+			<destination>{a3e6e3f8-203c-44c1-85cf-c332d8939242}</destination>
 		</relationship>
 		<relationship name="masterBankFolder">
-			<destination>{40ed0d81-5b07-4daa-9fd1-649220046ed5}</destination>
+			<destination>{b48748f0-7f29-4de0-9125-4f5b7367c57a}</destination>
 		</relationship>
 		<relationship name="masterSandboxFolder">
-			<destination>{b3a080a6-309c-480a-918d-153b233645bf}</destination>
+			<destination>{175b3e44-666c-414c-9218-703eb00164ec}</destination>
 		</relationship>
 		<relationship name="masterAssetFolder">
-			<destination>{b3771c97-d882-4c88-b2cb-f6237c8deed1}</destination>
+			<destination>{b6116988-1f7c-4452-8faf-b3a322be0c6f}</destination>
 		</relationship>
 		<relationship name="mixer">
-			<destination>{57b2b2fb-8cec-4d2e-a45a-36f22acea352}</destination>
+			<destination>{0333d2c4-4aa6-475f-886b-1cd64da0fe2c}</destination>
 		</relationship>
 		<relationship name="profilerSessionFolder">
-			<destination>{167c1812-a90a-43fe-a453-abd22a4da861}</destination>
+			<destination>{6c15d5e3-8f04-4538-8447-53c131adb707}</destination>
 		</relationship>
 		<relationship name="platforms">
-			<destination>{ff1a9941-c540-4f3f-9b96-95c0afde05dc}</destination>
+			<destination>{5a8f4192-2fc6-46b1-b78c-f7aa2de87b58}</destination>
 		</relationship>
 	</object>
 </objects>

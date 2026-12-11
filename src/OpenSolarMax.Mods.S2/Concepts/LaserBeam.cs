@@ -61,7 +61,7 @@ public class LaserBeamApplier(
     );
 
     private readonly SafeFmodEventDescription _laserSoundEffect =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/LaserShoot");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/Laser");
 
     private readonly TeamInheritableDrawableApplier _drawableApplier = new(assets, factory);
 

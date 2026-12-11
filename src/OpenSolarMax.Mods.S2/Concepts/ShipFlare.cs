@@ -50,7 +50,7 @@ public class ShipFlareApplier(IAssetsManager assets, IConceptFactory factory)
     );
 
     private readonly SafeFmodEventDescription _destroyedSoundEvent =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/ShipDestroyed");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/Explosion");
 
     private readonly TeamInheritableDrawableApplier _drawableApplier = new(assets, factory);
 

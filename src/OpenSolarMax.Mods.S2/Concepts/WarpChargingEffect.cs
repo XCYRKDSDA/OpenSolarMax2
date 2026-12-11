@@ -43,7 +43,7 @@ public class WarpChargingEffectApplier(IAssetsManager assets, IConceptFactory fa
     : IApplier<WarpChargingEffectDescription>
 {
     private readonly SafeFmodEventDescription _warpChargingSoundEffect =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/WarpCharging");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/WarpCharge");
 
     private readonly TransformableApplier _transformableApplier = new(factory);
     private readonly TeamInheritableApplier _teamApplier = new(factory);

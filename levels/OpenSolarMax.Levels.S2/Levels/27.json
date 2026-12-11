@@ -1,6 +1,6 @@
 {
     "info": {
-        "music": "BGM.bank:/Battle3"
+        "music": "Master.bank:/Battle3"
     },
 
     "includes": [ ".common.json" ],

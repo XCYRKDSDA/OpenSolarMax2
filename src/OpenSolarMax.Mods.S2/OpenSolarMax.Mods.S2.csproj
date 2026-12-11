@@ -60,7 +60,7 @@
 
   <ItemGroup>
     <GameContent Include="Content\**\*" />
-    <FmodProject Include="Fmod\CoreSFX.fspro">
+    <FmodProject Include="Fmod\Mods.S2.fspro">
       <DestinationPath>Content/Sounds</DestinationPath>
     </FmodProject>
   </ItemGroup>

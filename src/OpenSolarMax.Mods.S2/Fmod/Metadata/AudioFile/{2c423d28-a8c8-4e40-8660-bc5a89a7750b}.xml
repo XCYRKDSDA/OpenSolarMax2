@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{2c423d28-a8c8-4e40-8660-bc5a89a7750b}">
+		<property name="assetPath">
+			<value>warp.mp3</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>2.04</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{b6116988-1f7c-4452-8faf-b3a322be0c6f}</destination>
+		</relationship>
+	</object>
+</objects>
