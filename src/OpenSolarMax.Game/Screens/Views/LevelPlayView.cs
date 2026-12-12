@@ -34,6 +34,7 @@ internal class LevelPlayView
 
     private readonly PauseOverlay _pauseOverlay;
     private GameTime? _frozenRenderTime;
+    private bool _wasEscapeDown;
 
     public LevelPlayView(LevelPlayViewModel viewModel, IUiServices uiServices)
         : base(viewModel, uiServices)
@@ -344,12 +345,19 @@ internal class LevelPlayView
         ViewModel.ExitCommand.Execute(null);
     }
 
+    private bool TrySetPaused(bool paused)
+    {
+        // 屏幕转场期间不接受暂停或恢复
+        if (UiServices.ScreenManager.Transitioning)
+            return false;
+
+        ViewModel.Paused = paused;
+        return true;
+    }
+
     private void OnPauseButtonClicked(object? sender, EventArgs e)
     {
-        // 屏幕转场期间不接受暂停
-        if (UiServices.ScreenManager.Transitioning)
-            return;
-        ViewModel.Paused = true;
+        TrySetPaused(true);
     }
 
     private void UpdateWorldInputState(bool discardEdges = false)
@@ -420,10 +428,17 @@ internal class LevelPlayView
         base.OnActivated();
 
         _desktop.RefreshInputSnapshot();
+        _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
     }
 
     public override void Update(GameTime gameTime)
     {
+        // 独立判断是否按下了 esc 以驱动暂停
+        var escapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
+        if (escapeDown && !_wasEscapeDown)
+            TrySetPaused(!ViewModel.Paused);
+        _wasEscapeDown = escapeDown;
+
         // TODO: 这里其实不该广播，只应当设置对应的那个 View 实体
 
         // 强行处理一次输入
