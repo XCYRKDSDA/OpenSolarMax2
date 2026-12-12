@@ -11,6 +11,7 @@ using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Sessions;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.Screens.ViewModels;
 
@@ -68,7 +69,20 @@ internal partial class LevelPlayViewModel : ViewModelBase
         _session.World.GetEntities(in viewDesc, MemoryMarshal.CreateSpan(ref _viewEntity, 1));
     }
 
-    partial void OnPausedChanged(bool value) => _session.Paused = value;
+    partial void OnPausedChanged(bool value)
+    {
+        _session.Paused = value;
+
+        // 音乐由 MusicManager 逐实例暂停/恢复；关卡音效无集中管理器，走总线统一暂停
+        if (value)
+            UiServices.Music.Pause();
+        else
+            UiServices.Music.Resume();
+
+        // 关闭关卡音效总线
+        FmodException.Check(UiServices.FmodSystem.getBus("bus:/LevelSFX", out var levelSfxBus));
+        FmodException.Check(levelSfxBus.setPaused(value));
+    }
 
     partial void OnSimulateSpeedChanged(float value) => _session.SimulateSpeed = value;
 

@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Reflection;
+using Apos.Shapes;
 using Arch.Core;
 using Arch.Core.Extensions;
 using Microsoft.Xna.Framework;
@@ -29,6 +31,9 @@ internal class LevelPlayView
 
     private readonly RenderTarget2D _uiRenderTarget;
     private readonly SpriteBatch _uiSpriteBatch;
+
+    private readonly PauseOverlay _pauseOverlay;
+    private GameTime? _frozenRenderTime;
 
     public LevelPlayView(LevelPlayViewModel viewModel, IUiServices uiServices)
         : base(viewModel, uiServices)
@@ -134,7 +139,7 @@ internal class LevelPlayView
             },
             Margin = new Thickness(0, 0, 8, 0),
         };
-        //pauseButton.Click += OnPauseButtonClicked;
+        pauseButton.Click += OnPauseButtonClicked;
         var restartIcon = new IconRegion(
             uiServices.Assets.Load<Nine.Graphics.TextureRegion>(
                 Content.UIs.Icons_Atlas_json + ":ButtonRestart"
@@ -322,6 +327,12 @@ internal class LevelPlayView
                 widgetsContainer.Add(widget);
         }
 
+        _pauseOverlay = new PauseOverlay(
+            uiServices.Assets.Load<ShapeFont>(Content.Fonts.Downlink_gav1_ttf)
+        );
+
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
         // 初始化 UI 布局
         _desktop.UpdateLayout();
 
@@ -331,6 +342,54 @@ internal class LevelPlayView
     private void OnExitButtonClicked(object? sender, EventArgs e)
     {
         ViewModel.ExitCommand.Execute(null);
+    }
+
+    private void OnPauseButtonClicked(object? sender, EventArgs e)
+    {
+        // 屏幕转场期间不接受暂停
+        if (UiServices.ScreenManager.Transitioning)
+            return;
+        ViewModel.Paused = true;
+    }
+
+    private void UpdateWorldInputState(bool discardEdges = false)
+    {
+        var mouseState = Mouse.GetState();
+        ViewModel.World.Query(
+            new QueryDescription().WithAll<MouseDeviceState>(),
+            (ref MouseDeviceState deviceState) =>
+            {
+                deviceState.PreviousState = discardEdges ? mouseState : deviceState.State;
+                deviceState.State = mouseState;
+            }
+        );
+        var keyboardState = Keyboard.GetState();
+        ViewModel.World.Query(
+            new QueryDescription().WithAll<KeyboardDeviceState>(),
+            (ref KeyboardDeviceState deviceState) =>
+            {
+                deviceState.PreviousState = discardEdges ? keyboardState : deviceState.State;
+                deviceState.State = keyboardState;
+            }
+        );
+    }
+
+    private void ApplyPauseState(bool paused)
+    {
+        _pauseOverlay.ResetInput();
+        _desktop.RefreshInputSnapshot();
+
+        // 恢复时把键盘焦点交还游戏世界，并把世界输入设备状态对齐到当前，丢弃暂停期间积压的滚轮量与按键边沿
+        if (paused)
+            return;
+        _desktop.FocusedKeyboardWidget = _worldInputPad;
+        UpdateWorldInputState(discardEdges: true);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewModel.Paused))
+            ApplyPauseState(ViewModel.Paused);
     }
 
     private void OnSpeedOptionChanged(object? sender, EventArgs e)
@@ -371,34 +430,26 @@ internal class LevelPlayView
         // _desktop.UpdateInput(); UpdateInput() 只修改状态不触发事件，但这就导致 Render() 中再次 UpdateInput() 后丢失了一些事件
         var focusState = new InputFocusState
         {
-            MouseFocused = _worldInputPad.IsMouseInside,
-            KeyboardFocused = _worldInputPad.IsKeyboardFocused,
+            MouseFocused = !ViewModel.Paused && _worldInputPad.IsMouseInside,
+            KeyboardFocused = !ViewModel.Paused && _worldInputPad.IsKeyboardFocused,
         };
         ViewModel.World.Query(
             new QueryDescription().WithAll<InputFocusState>(),
             (ref InputFocusState focusState2) => focusState2 = focusState
         );
 
-        // 广播鼠标设备状态
-        var mouseState = Mouse.GetState();
-        ViewModel.World.Query(
-            new QueryDescription().WithAll<MouseDeviceState>(),
-            (ref MouseDeviceState deviceState) =>
-            {
-                deviceState.PreviousState = deviceState.State;
-                deviceState.State = mouseState;
-            }
-        );
-        // 广播键盘设备状态
-        var keyboardState = Keyboard.GetState();
-        ViewModel.World.Query(
-            new QueryDescription().WithAll<KeyboardDeviceState>(),
-            (ref KeyboardDeviceState deviceState) =>
-            {
-                deviceState.PreviousState = deviceState.State;
-                deviceState.State = keyboardState;
-            }
-        );
+        if (!ViewModel.Paused)
+        {
+            // 未暂停时正常同步输入到关卡世界
+            UpdateWorldInputState();
+        }
+        else
+        {
+            // 暂停期间不向关卡世界传递任何输入
+            _pauseOverlay.UpdateInput();
+            if (_pauseOverlay.WasClicked)
+                ViewModel.Paused = false;
+        }
 
         base.Update(gameTime);
     }
@@ -421,22 +472,39 @@ internal class LevelPlayView
                 viewport2 = viewport;
             }
         );
-        ViewModel.RenderSystem.Update(gameTime);
+        var renderTime = gameTime;
+        if (ViewModel.Paused)
+        {
+            // 首次进入暂停时冻结渲染时间，UI 动画停在原处，但是渲染仍然每帧进行
+            _frozenRenderTime ??= new GameTime { TotalGameTime = gameTime.TotalGameTime };
+            renderTime = _frozenRenderTime;
+        }
+        else
+            _frozenRenderTime = null;
+        ViewModel.RenderSystem.Update(renderTime);
 
         var gd = UiServices.GraphicsDevice;
         var oldRenderTargets = gd.GetRenderTargets();
         gd.SetRenderTarget(_uiRenderTarget);
         gd.Clear(Color.Black);
-        _desktop.Render();
+        // 暂停期间 UI 只绘制不处理输入，输入由 overlay 自行读取
+        if (ViewModel.Paused)
+            _desktop.RenderVisual();
+        else
+            _desktop.Render();
         gd.SetRenderTargets(oldRenderTargets);
 
         _uiSpriteBatch.Begin(blendState: BlendState.Additive);
         _uiSpriteBatch.Draw(_uiRenderTarget, Vector2.Zero, Color.White);
         _uiSpriteBatch.End();
+
+        if (ViewModel.Paused)
+            _pauseOverlay.Draw(gd, UiServices.ShapeBatch);
     }
 
     public override void Dispose()
     {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _uiRenderTarget.Dispose();
         _uiSpriteBatch.Dispose();
         base.Dispose();
