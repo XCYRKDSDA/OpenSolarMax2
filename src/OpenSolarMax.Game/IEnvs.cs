@@ -11,6 +11,16 @@ public interface IEnvs
     bool UseDebugFileSystem { get; }
 
     /// <summary>
+    /// 用户数据目录
+    /// </summary>
+    string? UserDataDir { get; }
+
+    /// <summary>
+    /// 用户配置目录
+    /// </summary>
+    string? UserConfigDir { get; }
+
+    /// <summary>
     /// 额外的行为模组目录
     /// </summary>
     string[] CustomBehaviorModPaths { get; }

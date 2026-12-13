@@ -2,6 +2,8 @@ using Apos.Shapes;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Game;
 using OpenSolarMax.Game.Audio;
+using OpenSolarMax.Game.UserData;
+using OpenSolarMax.Game.UserData.Progress;
 using FmodStudioSystem = FMOD.Studio.System;
 
 namespace OpenSolarMax.Game.TestFixtures;
@@ -24,6 +26,8 @@ public sealed class TestGameServices : IGameServices, IDisposable
 
     public ShapeBatch ShapeBatch { get; }
 
+    public IUserDataService UserData { get; }
+
     private static void Check(FMOD.RESULT result, string step)
     {
         if (result != FMOD.RESULT.OK)
@@ -35,6 +39,7 @@ public sealed class TestGameServices : IGameServices, IDisposable
         _fixture = fixture;
         GraphicsDevice = fixture.GraphicsDevice;
         Folders = folders;
+        UserData = new MemoryUserDataService();
 
         Check(FmodStudioSystem.create(out var fmodSystem), "create");
         try
@@ -65,6 +70,41 @@ public sealed class TestGameServices : IGameServices, IDisposable
         Music = new MusicManager(fixture.Game);
         // ShapeBatch 构造会创建图形资源，必须在夹具的设备线程上执行
         ShapeBatch = fixture.Run(() => new ShapeBatch(fixture.GraphicsDevice));
+    }
+
+    private sealed class MemoryUserDataService : IUserDataService
+    {
+        public ILevelProgressService LevelProgress { get; } = new MemoryLevelProgressService();
+    }
+
+    private sealed class MemoryLevelProgressService : ILevelProgressService
+    {
+        public IModProgressCollection Mods { get; } = new MemoryModProgressCollection();
+    }
+
+    private sealed class MemoryModProgressCollection : IModProgressCollection
+    {
+        private readonly Dictionary<string, IModLevelProgress> _mods = new(StringComparer.Ordinal);
+
+        public IModLevelProgress this[string modId]
+        {
+            get
+            {
+                if (_mods.TryGetValue(modId, out var progress))
+                    return progress;
+
+                progress = new MemoryModLevelProgress();
+                _mods.Add(modId, progress);
+                return progress;
+            }
+        }
+    }
+
+    private sealed class MemoryModLevelProgress : IModLevelProgress
+    {
+        public string? LastPlayedLevel { get; set; }
+
+        public ISet<string> ClearedLevels { get; } = new HashSet<string>(StringComparer.Ordinal);
     }
 
     public void Dispose()

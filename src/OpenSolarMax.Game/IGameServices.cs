@@ -1,6 +1,7 @@
 using Apos.Shapes;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Game.Audio;
+using OpenSolarMax.Game.UserData;
 using FmodStudioSystem = FMOD.Studio.System;
 
 namespace OpenSolarMax.Game;
@@ -19,4 +20,6 @@ public interface IGameServices
     MusicManager Music { get; }
 
     ShapeBatch ShapeBatch { get; }
+
+    IUserDataService UserData { get; }
 }

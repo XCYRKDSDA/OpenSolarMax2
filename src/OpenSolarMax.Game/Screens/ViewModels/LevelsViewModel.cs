@@ -69,6 +69,41 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
 
     public BackgroundScrolling BackgroundScrolling { get; }
 
+    /// <summary>
+    /// 按照玩家游玩进度，自动选择目标关卡：
+    /// 从上次游玩的关卡开始，选择它及其后第一个未通关的关卡；没有则停留在上次游玩的关卡
+    /// </summary>
+    private static int FindInitializeIndex(
+        IReadOnlyList<string> levelNames,
+        string? lastPlayedLevel,
+        ISet<string> clearedLevels
+    )
+    {
+        var lastPlayedIndex = -1;
+        if (lastPlayedLevel is not null)
+        {
+            for (var i = 0; i < levelNames.Count; i++)
+            {
+                if (levelNames[i] == lastPlayedLevel)
+                {
+                    lastPlayedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        if (lastPlayedIndex < 0)
+            return 0;
+
+        for (var i = lastPlayedIndex; i < levelNames.Count; i++)
+        {
+            if (!clearedLevels.Contains(levelNames[i]))
+                return i;
+        }
+
+        return lastPlayedIndex;
+    }
+
     public LevelsViewModel(
         Lifetime<ModSession> modSessionHandle,
         List<(LevelInfo Info, Lifetime<LevelSession> Preview)> levelPreviews,
@@ -91,12 +126,19 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         // 生成小字
         _items = [.. _loadedLevelPreviews.Select(p => p.Info.Name)];
 
-        // 移动到默认位置
-        InitializeIndex = 0;
-        _primaryItemIndex = 0;
+        // 根据游玩记录自动选择关卡
+        var progress = uiServices.UserData.LevelProgress.Mods[
+            modSessionHandle.Value.ModInfo.FullName
+        ];
+        InitializeIndex = FindInitializeIndex(
+            _items,
+            progress.LastPlayedLevel,
+            progress.ClearedLevels
+        );
+        _primaryItemIndex = InitializeIndex;
         _primaryItemPreview = new WorldRenderer(
-            _loadedLevelPreviews[0].Preview.Value.World,
-            _loadedLevelPreviews[0].Preview.Value.RenderSystems,
+            _loadedLevelPreviews[InitializeIndex].Preview.Value.World,
+            _loadedLevelPreviews[InitializeIndex].Preview.Value.RenderSystems,
             uiServices.GraphicsDevice
         );
         _primaryItemBackground = null;
@@ -133,14 +175,21 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         if (UiServices.ScreenManager.Transitioning)
             return;
 
-        var session = _modSessionHandle.Value.LoadLevel(_loadedLevelPreviews[idx].Info);
+        var levelInfo = _loadedLevelPreviews[idx].Info;
+        var session = _modSessionHandle.Value.LoadLevel(levelInfo);
 
         // 关卡声明了音乐就换成它；未声明则维持主题音乐
         _music = session.Music ?? _music;
 
         UiServices.ScreenManager.Forward(
             typeof(LevelPlayPage),
-            new LevelPlayPageContext(session, PageBackground, idx),
+            new LevelPlayPageContext(
+                session,
+                PageBackground,
+                _modSessionHandle.Value.ModInfo.FullName,
+                levelInfo.Name,
+                idx
+            ),
             typeof(GamePlayTransitionScreen)
         );
     }
