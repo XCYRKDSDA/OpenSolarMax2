@@ -1,5 +1,6 @@
 using Nine.Assets;
 using Nine.Screens;
+using OpenSolarMax.Game.Audio;
 
 namespace OpenSolarMax.Game;
 
@@ -18,6 +19,11 @@ public interface IUiServices : IGameServices
     /// 全局界面管理器
     /// </summary>
     ScreenManager ScreenManager { get; }
+
+    /// <summary>
+    /// 全局音频总线控制器集合
+    /// </summary>
+    AudioBusControllers AudioBuses { get; }
 
     /// <summary>
     /// 串行式后台加载调度器

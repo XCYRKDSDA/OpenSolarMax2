@@ -33,6 +33,8 @@ public class SolarMax : XNAGame, IUiServices
 
     private MusicManager _musicManager;
 
+    private AudioBusControllers _audioBuses;
+
     private ScreenManager _globalScreenManager;
     private RenderTarget2D _renderTarget;
     private SpriteBatch _spriteBatch;
@@ -70,6 +72,8 @@ public class SolarMax : XNAGame, IUiServices
     public FmodStudioSystem FmodSystem => _globalFmodSystem;
 
     public MusicManager Music => _musicManager;
+
+    public AudioBusControllers AudioBuses => _audioBuses;
 
     public ShapeBatch ShapeBatch => _shapeBatch;
 
@@ -133,6 +137,12 @@ public class SolarMax : XNAGame, IUiServices
 
         // 初始化全局资产
         _globalAssets = new AssetsManager(_folders.Content);
+
+        _audioBuses = new AudioBusControllers(
+            new AudioBusController(_globalFmodSystem, "bus:/Music"),
+            new AudioBusController(_globalFmodSystem, "bus:/LevelSFX"),
+            new AudioBusController(_globalFmodSystem, "bus:/UISFX")
+        );
 
         // 初始化全局音乐管理器
         _musicManager = new MusicManager(this);
