@@ -423,6 +423,19 @@ internal class LevelPlayView
         ViewModel.SimulateSpeed = _speedButtonsMap[theButton];
     }
 
+    public override void OnWindowLostFocus()
+    {
+        base.OnWindowLostFocus();
+        TrySetPaused(true);
+    }
+
+    public override void OnWindowGotFocus()
+    {
+        base.OnWindowGotFocus();
+        _desktop.RefreshInputSnapshot();
+        _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
+    }
+
     public override void OnActivated()
     {
         base.OnActivated();
