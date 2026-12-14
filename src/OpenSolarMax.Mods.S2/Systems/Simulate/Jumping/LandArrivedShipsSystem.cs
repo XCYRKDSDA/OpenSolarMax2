@@ -39,7 +39,7 @@ public sealed partial class LandArrivedShipsSystem(
     private readonly List<Entity> _arrivedEntities = [];
 
     private readonly SafeFmodEventDescription _travelDoneSoundEvent =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/ShipDone");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/JumpEnd");
 
     [Query]
     [All<JumpingStatus>]

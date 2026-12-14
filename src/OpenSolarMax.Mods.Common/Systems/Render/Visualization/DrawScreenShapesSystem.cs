@@ -7,13 +7,19 @@ using Microsoft.Xna.Framework;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
+using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Graphics;
 
 namespace OpenSolarMax.Mods.Common.Systems;
 
 [RenderSystem, LateUpdate]
-[ReadCurr(typeof(Projection)), ReadCurr(typeof(Shape)), ReadCurr(typeof(ScreenTransform))]
+[
+    ReadCurr(typeof(Projection)),
+    ReadCurr(typeof(Shape)),
+    ReadCurr(typeof(ScreenTransform)),
+    ReadCurr(typeof(RenderSettings))
+]
 [Priority((int)GraphicsLayer.Interface + 1)]
 public sealed partial class DrawScreenShapesSystem(World world, ShapeBatch batch) : ICalcSystem
 {
@@ -23,8 +29,12 @@ public sealed partial class DrawScreenShapesSystem(World world, ShapeBatch batch
     >();
 
     [Query]
-    [All<Projection>]
-    private void RenderToCamera([Data] IEnumerable<Entity> entities, in Projection projection)
+    [All<Projection, RenderSettings>]
+    private void RenderToCamera(
+        [Data] IEnumerable<Entity> entities,
+        in Projection projection,
+        in RenderSettings renderSettings
+    )
     {
         batch.Begin(null, projection.ScreenToNdc);
 
@@ -44,7 +54,8 @@ public sealed partial class DrawScreenShapesSystem(World world, ShapeBatch batch
                 in shape,
                 in localToScreen,
                 new Vector2(shapeScale),
-                shapeScale
+                shapeScale,
+                renderSettings.Opacity
             );
         }
 

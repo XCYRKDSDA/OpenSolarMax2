@@ -133,14 +133,16 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         if (UiServices.ScreenManager.Transitioning)
             return;
 
-        var session = _modSessionHandle.Value.LoadLevel(_loadedLevelPreviews[idx].Info);
+        var levelInfo = _loadedLevelPreviews[idx].Info;
+        var modSession = _modSessionHandle.Value;
+        var session = modSession.LoadLevel(levelInfo);
 
         // 关卡声明了音乐就换成它；未声明则维持主题音乐
         _music = session.Music ?? _music;
 
         UiServices.ScreenManager.Forward(
             typeof(LevelPlayPage),
-            new LevelPlayPageContext(session, PageBackground, idx),
+            new LevelPlayPageContext(session, modSession, levelInfo, PageBackground, idx),
             typeof(GamePlayTransitionScreen)
         );
     }

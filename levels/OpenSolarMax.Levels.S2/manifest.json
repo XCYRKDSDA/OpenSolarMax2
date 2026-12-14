@@ -16,5 +16,5 @@
         "firstFocus": 960,
         "spacing": 179.2
     },
-    "music": "BGM.bank:/Title"
+    "music": "Master.bank:/Title"
 }

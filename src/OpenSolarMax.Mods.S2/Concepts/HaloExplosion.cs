@@ -52,7 +52,7 @@ public class HaloExplosionApplier(IAssetsManager assets, IConceptFactory factory
     );
 
     private readonly SafeFmodEventDescription _colonizedSoundEvent =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/PlanetColonized");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/Capture");
 
     private readonly TeamInheritableDrawableApplier _drawableApplier = new(assets, factory);
 

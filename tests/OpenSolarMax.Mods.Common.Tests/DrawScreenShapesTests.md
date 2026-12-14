@@ -2,21 +2,25 @@
 
 DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。它先按屏幕变换的 Z 升序（Z 相同按实体 Id 升序）排序实体，再对每个相机以屏幕到 NDC 的投影开启批处理，逐个把形状按屏幕位姿摆放并绘制。
 
+## 适用前提
+
+- 相机具备 Projection 与 RenderSettings 组件。
+
 ## 行为规格
 
 - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
-- 绘制由具备 Projection 组件的相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
+- 绘制由相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
 - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸、描边厚度、字号、虚线长度与阴影偏移。屏幕坐标到 NDC 的映射由 `Projection.ScreenToNdc` 完成；Shape 的几何与尺寸参数、`ScreenTransform.Position` 使用屏幕像素。
 - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 - `ScreenTransform.Rotation` 通过同一个局部到屏幕矩阵同时旋转文本 `Position` 与文字方向；`ScreenTransform.Position` 只负责平移。文本 `Position` 与对齐点都在 Shape 局部坐标系中。
 - 文本阴影是文本的副本，阴影偏移与文本同在 Shape 局部坐标系，随文本一起旋转和缩放。
 - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
-- 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
+- 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度由 Shape.Alpha 与 RenderSettings.Opacity 共同决定，以 Alpha 混合叠加到画面。
 - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
 
 ## 测试方法
 
-渲染目标为 64×64，背景色 (32, 32, 32)。测试相机使用真实游戏的屏幕约定：原点在左上、Y 向下、屏幕坐标与像素一比一，正交范围 0 到 64。该方向与批处理默认的剔除状态配套，形状得以保留。
+渲染目标为 64×64，背景色 (32, 32, 32)。测试相机默认具备 Projection 与 RenderSettings，RenderSettings.Opacity 为 1。相机使用真实游戏的屏幕约定：原点在左上、Y 向下、屏幕坐标与像素一比一，正交范围 0 到 64。该方向与批处理默认的剔除状态配套，形状得以保留。
 
 形状与文本等画面结果使用黄金参考图整幅比对，以锁定完整轮廓。参考图以 OSM_UPDATE_GOLDEN=1 生成并经人工审核，运行于 Mesa llvmpipe 软件渲染以保证逐像素可复现。
 
@@ -63,3 +67,4 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 | 排除只携带Shape的实体 | 实体只携带 Shape，位于 (32, 32) | 中心像素保持背景 (32, 32, 32) |
 | 排除只携带ScreenTransform的实体 | 实体只携带 ScreenTransform，位于 (32, 32) | 中心像素保持背景 (32, 32, 32) |
 | 按透明度混合形状 | 红色半径 8 实心圆位于 (32, 32)，Alpha 0.5 | 中心像素 (143, 16, 16) |
+| 按整体不透明度混合形状 | 相机 RenderSettings.Opacity 为 0.5，红色半径 8 实心圆位于 (32, 32)，Shape.Alpha 为 1 | 中心像素 (143, 16, 16) |

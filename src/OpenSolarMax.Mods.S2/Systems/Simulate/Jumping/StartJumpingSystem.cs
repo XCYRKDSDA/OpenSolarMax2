@@ -51,7 +51,7 @@ public sealed partial class StartJumpingSystem(
     >(Content.Animations.ShipTakingOff_json);
 
     private readonly SafeFmodEventDescription _chargingSoundEvent =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/ShipCharging");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/JumpCharge");
 
     private readonly float _offsetTime = configs.RequireValue<float>("arrival_time_offset");
     private readonly float _maxOffsetRatio = configs.RequireValue<float>(

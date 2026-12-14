@@ -21,6 +21,10 @@ internal abstract class ViewBase<T>(T viewModel, IUiServices uiServices) : IScre
         viewModel.OnDeactivated();
     }
 
+    public virtual void OnWindowLostFocus() { }
+
+    public virtual void OnWindowGotFocus() { }
+
     public virtual void Update(GameTime gameTime)
     {
         viewModel.Update(gameTime);

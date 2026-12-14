@@ -28,7 +28,7 @@ public sealed partial class WarpSystem(World world, IAssetsManager assets, IConc
     : IDelayedCalcSystem
 {
     private readonly SafeFmodEventDescription _warpingSoundEffect =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/Warping");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/Warp");
 
     [Query]
     [All<

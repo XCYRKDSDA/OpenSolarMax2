@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Reflection;
+using Apos.Shapes;
 using Arch.Core;
 using Arch.Core.Extensions;
 using Microsoft.Xna.Framework;
@@ -16,7 +18,8 @@ namespace OpenSolarMax.Game.Screens.Views;
 
 internal class LevelPlayView
     : ViewBase<LevelPlayViewModel>,
-        IVisualConfigurableScreen<GamePlayTransitionTargetState>
+        IVisualConfigurableScreen<GamePlayTransitionTargetState>,
+        IVisualConfigurableScreen<LevelRestartTransitionState>
 {
     private readonly HorizontalScrollingBackground _background;
 
@@ -29,6 +32,10 @@ internal class LevelPlayView
 
     private readonly RenderTarget2D _uiRenderTarget;
     private readonly SpriteBatch _uiSpriteBatch;
+
+    private readonly PauseOverlay _pauseOverlay;
+    private GameTime? _frozenRenderTime;
+    private bool _wasEscapeDown;
 
     public LevelPlayView(LevelPlayViewModel viewModel, IUiServices uiServices)
         : base(viewModel, uiServices)
@@ -134,7 +141,7 @@ internal class LevelPlayView
             },
             Margin = new Thickness(0, 0, 8, 0),
         };
-        //pauseButton.Click += OnPauseButtonClicked;
+        pauseButton.Click += OnPauseButtonClicked;
         var restartIcon = new IconRegion(
             uiServices.Assets.Load<Nine.Graphics.TextureRegion>(
                 Content.UIs.Icons_Atlas_json + ":ButtonRestart"
@@ -149,6 +156,7 @@ internal class LevelPlayView
                 Color = new Color(0xffaaaaff),
             },
         };
+        restartButton.Click += OnRestartButtonClicked;
         leftStack.Widgets.Add(exitButton);
         leftStack.Widgets.Add(pauseButton);
         leftStack.Widgets.Add(restartButton);
@@ -322,15 +330,81 @@ internal class LevelPlayView
                 widgetsContainer.Add(widget);
         }
 
+        _pauseOverlay = new PauseOverlay(
+            uiServices.Assets.Load<ShapeFont>(Content.Fonts.Downlink_gav1_ttf)
+        );
+
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+
         // 初始化 UI 布局
         _desktop.UpdateLayout();
 
         #endregion
     }
 
+    private void OnRestartButtonClicked(object? sender, EventArgs e)
+    {
+        ViewModel.RestartCommand.Execute(null);
+    }
+
     private void OnExitButtonClicked(object? sender, EventArgs e)
     {
         ViewModel.ExitCommand.Execute(null);
+    }
+
+    private bool TrySetPaused(bool paused)
+    {
+        // 屏幕转场期间不接受暂停或恢复
+        if (UiServices.ScreenManager.Transitioning)
+            return false;
+
+        ViewModel.Paused = paused;
+        return true;
+    }
+
+    private void OnPauseButtonClicked(object? sender, EventArgs e)
+    {
+        TrySetPaused(true);
+    }
+
+    private void UpdateWorldInputState(bool discardEdges = false)
+    {
+        var mouseState = Mouse.GetState();
+        ViewModel.World.Query(
+            new QueryDescription().WithAll<MouseDeviceState>(),
+            (ref MouseDeviceState deviceState) =>
+            {
+                deviceState.PreviousState = discardEdges ? mouseState : deviceState.State;
+                deviceState.State = mouseState;
+            }
+        );
+        var keyboardState = Keyboard.GetState();
+        ViewModel.World.Query(
+            new QueryDescription().WithAll<KeyboardDeviceState>(),
+            (ref KeyboardDeviceState deviceState) =>
+            {
+                deviceState.PreviousState = discardEdges ? keyboardState : deviceState.State;
+                deviceState.State = keyboardState;
+            }
+        );
+    }
+
+    private void ApplyPauseState(bool paused)
+    {
+        _pauseOverlay.ResetInput();
+        _desktop.RefreshInputSnapshot();
+
+        // 恢复时把键盘焦点交还游戏世界，并把世界输入设备状态对齐到当前，丢弃暂停期间积压的滚轮量与按键边沿
+        if (paused)
+            return;
+        _desktop.FocusedKeyboardWidget = _worldInputPad;
+        UpdateWorldInputState(discardEdges: true);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ViewModel.Paused))
+            ApplyPauseState(ViewModel.Paused);
     }
 
     private void OnSpeedOptionChanged(object? sender, EventArgs e)
@@ -356,49 +430,64 @@ internal class LevelPlayView
         ViewModel.SimulateSpeed = _speedButtonsMap[theButton];
     }
 
+    public override void OnWindowLostFocus()
+    {
+        base.OnWindowLostFocus();
+        TrySetPaused(true);
+    }
+
+    public override void OnWindowGotFocus()
+    {
+        base.OnWindowGotFocus();
+        _desktop.RefreshInputSnapshot();
+        _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
+    }
+
     public override void OnActivated()
     {
         base.OnActivated();
 
         _desktop.RefreshInputSnapshot();
+        _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
     }
 
     public override void Update(GameTime gameTime)
     {
+        // 如果正在过渡或者在暂停状态，则关闭输入
+        var inputEnabled = !UiServices.ScreenManager.Transitioning && !ViewModel.Paused;
+
+        // 独立判断是否按下了 esc 以驱动暂停
+        var escapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
+        if (escapeDown && !_wasEscapeDown)
+            TrySetPaused(!ViewModel.Paused);
+        _wasEscapeDown = escapeDown;
+
         // TODO: 这里其实不该广播，只应当设置对应的那个 View 实体
 
         // 强行处理一次输入
         // _desktop.UpdateInput(); UpdateInput() 只修改状态不触发事件，但这就导致 Render() 中再次 UpdateInput() 后丢失了一些事件
         var focusState = new InputFocusState
         {
-            MouseFocused = _worldInputPad.IsMouseInside,
-            KeyboardFocused = _worldInputPad.IsKeyboardFocused,
+            MouseFocused = inputEnabled && _worldInputPad.IsMouseInside,
+            KeyboardFocused = inputEnabled && _worldInputPad.IsKeyboardFocused,
         };
         ViewModel.World.Query(
             new QueryDescription().WithAll<InputFocusState>(),
             (ref InputFocusState focusState2) => focusState2 = focusState
         );
 
-        // 广播鼠标设备状态
-        var mouseState = Mouse.GetState();
-        ViewModel.World.Query(
-            new QueryDescription().WithAll<MouseDeviceState>(),
-            (ref MouseDeviceState deviceState) =>
-            {
-                deviceState.PreviousState = deviceState.State;
-                deviceState.State = mouseState;
-            }
-        );
-        // 广播键盘设备状态
-        var keyboardState = Keyboard.GetState();
-        ViewModel.World.Query(
-            new QueryDescription().WithAll<KeyboardDeviceState>(),
-            (ref KeyboardDeviceState deviceState) =>
-            {
-                deviceState.PreviousState = deviceState.State;
-                deviceState.State = keyboardState;
-            }
-        );
+        if (inputEnabled)
+        {
+            // 未暂停时正常同步输入到关卡世界
+            UpdateWorldInputState();
+        }
+
+        if (ViewModel.Paused)
+        {
+            _pauseOverlay.UpdateInput();
+            if (_pauseOverlay.WasClicked)
+                ViewModel.Paused = false;
+        }
 
         base.Update(gameTime);
     }
@@ -415,32 +504,95 @@ internal class LevelPlayView
             new Rectangle(worldView.ToGlobal(Point.Zero), worldView.ActualBounds.Size)
         );
         ViewModel.World.Query(
-            new QueryDescription().WithAll<Viewport>(),
-            (ref Viewport viewport2) =>
+            new QueryDescription().WithAll<Viewport, RenderSettings>(),
+            (ref Viewport viewport2, ref RenderSettings renderSettings) =>
             {
                 viewport2 = viewport;
+                renderSettings.Opacity = worldView.Opacity;
             }
         );
-        ViewModel.RenderSystem.Update(gameTime);
+        var renderTime = gameTime;
+        if (ViewModel.Paused)
+        {
+            // 首次进入暂停时冻结渲染时间，UI 动画停在原处，但是渲染仍然每帧进行
+            _frozenRenderTime ??= new GameTime { TotalGameTime = gameTime.TotalGameTime };
+            renderTime = _frozenRenderTime;
+        }
+        else
+            _frozenRenderTime = null;
+        ViewModel.RenderSystem.Update(renderTime);
 
         var gd = UiServices.GraphicsDevice;
         var oldRenderTargets = gd.GetRenderTargets();
         gd.SetRenderTarget(_uiRenderTarget);
         gd.Clear(Color.Black);
-        _desktop.Render();
+        // 暂停或转场期间 UI 只绘制不处理输入
+        if (ViewModel.Paused || UiServices.ScreenManager.Transitioning)
+            _desktop.RenderVisual();
+        else
+            _desktop.Render();
         gd.SetRenderTargets(oldRenderTargets);
 
         _uiSpriteBatch.Begin(blendState: BlendState.Additive);
-        _uiSpriteBatch.Draw(_uiRenderTarget, Vector2.Zero, Color.White);
+        _uiSpriteBatch.Draw(_uiRenderTarget, Vector2.Zero, Color.White * worldView.Opacity);
         _uiSpriteBatch.End();
+
+        if (ViewModel.Paused)
+            _pauseOverlay.Draw(gd, UiServices.ShapeBatch);
     }
 
     public override void Dispose()
     {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _uiRenderTarget.Dispose();
         _uiSpriteBatch.Dispose();
         base.Dispose();
     }
+
+    #region LevelRestartTransitionState
+
+    void IVisualConfigurable<LevelRestartTransitionState>.EnterConfigurationMode()
+    {
+        _desktop.RefreshInputSnapshot();
+
+        // 创建悬浮世界视图控件
+        _floatingWorldView = new InputPassthroughWidget();
+        _rootPanel.Widgets.Add(_floatingWorldView);
+    }
+
+    void IVisualConfigurable<LevelRestartTransitionState>.ExitConfigurationMode()
+    {
+        // 移除悬浮视图控件
+        _rootPanel.Widgets.Remove(_floatingWorldView);
+        _floatingWorldView = null;
+    }
+
+    LevelRestartTransitionState IVisualConfigurable<LevelRestartTransitionState>.GetDefaultVisualState() =>
+        new(1, 1, _background.TextureAnchor, _background.TargetAnchorInViewport);
+
+    void IVisualConfigurable<LevelRestartTransitionState>.ApplyVisualState(
+        LevelRestartTransitionState state
+    )
+    {
+        _floatingWorldView!.Opacity = state.Opacity;
+
+        // 以嵌入视图的区域为基准，计算居中缩放后的世界渲染区域
+        var worldBounds = new Rectangle(
+            _embeddingWorldView.ToGlobal(Point.Zero),
+            _embeddingWorldView.ActualBounds.Size
+        );
+        var scaledWidth = (int)MathF.Round(worldBounds.Width * state.WorldScaling);
+        var scaledHeight = (int)MathF.Round(worldBounds.Height * state.WorldScaling);
+        _floatingWorldView!.Left = worldBounds.X + (worldBounds.Width - scaledWidth) / 2;
+        _floatingWorldView!.Top = worldBounds.Y + (worldBounds.Height - scaledHeight) / 2;
+        _floatingWorldView!.Width = scaledWidth;
+        _floatingWorldView!.Height = scaledHeight;
+
+        _background.TextureAnchor = state.BackgroundTextureAnchor;
+        _background.TargetAnchorInViewport = state.BackgroundAnchorInViewport;
+    }
+
+    #endregion
 
     #region GamePlayTransitionTargetState
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{2d820c92-5d7a-4528-b22e-79d3ed121d0d}">
+		<property name="assetPath">
+			<value>jumpCharge.ogg</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>44.0999985</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>0.72126984126984128</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{b6116988-1f7c-4452-8faf-b3a322be0c6f}</destination>
+		</relationship>
+	</object>
+</objects>
