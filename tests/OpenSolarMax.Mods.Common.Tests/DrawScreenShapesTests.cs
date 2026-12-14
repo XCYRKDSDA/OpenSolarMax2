@@ -5,7 +5,7 @@
 // 逐个把形状按屏幕位姿摆放并绘制。
 //
 // - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
-// - 绘制由具备 Projection 组件的相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
+// - 绘制由相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
 // - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，
 //   Scale 同时缩放几何尺寸、描边厚度、字号、虚线长度与阴影偏移。
 //   屏幕坐标到 NDC 的映射由 Projection.ScreenToNdc 完成；Shape 的几何与尺寸参数、ScreenTransform.Position 使用屏幕像素。
@@ -14,13 +14,17 @@
 //   ScreenTransform.Position 只负责平移。文本 Position 与对齐点都在 Shape 局部坐标系中。
 // - 文本阴影是文本的副本，阴影偏移与文本同在 Shape 局部坐标系，随文本一起旋转和缩放。
 // - 实体按 ScreenTransform.Z 升序绘制，Z 相同按实体 Id 升序，后绘制者在重叠处覆盖先绘制者。
-// - 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度来自 Shape.Alpha，以 Alpha 混合叠加到画面。
+// - 填充颜色来自 Shape.Fill，描边颜色来自 Shape.Border，整体不透明度由 Shape.Alpha 与 RenderSettings.Opacity 共同决定，以 Alpha 混合叠加到画面。
 // - 形状描边支持虚线样式，虚线段数沿周长固定，实线占比可调。
+//
+// 适用前提：
+// - 相机具备 Projection 与 RenderSettings 组件。
 
 using Apos.Shapes;
 using Arch.Core;
 using Arch.Core.Extensions;
 using Microsoft.Xna.Framework;
+using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.TestFixtures;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Systems;
@@ -106,7 +110,8 @@ public class DrawScreenShapesTests
     private static void AddCamera(
         World world,
         Matrix screenToNdc,
-        float worldToScreenHorizontalScale = 1
+        float worldToScreenHorizontalScale = 1,
+        RenderSettings? renderSettings = null
     )
     {
         var camera = world.Create();
@@ -117,6 +122,7 @@ public class DrawScreenShapesTests
                 WorldToScreenHorizontalScale = worldToScreenHorizontalScale,
             }
         );
+        camera.Add(renderSettings ?? new RenderSettings());
     }
 
     // 创建一个实体，携带屏幕变换与形状组件。
@@ -674,6 +680,30 @@ public class DrawScreenShapesTests
             var shape = SolidCircle(8, Color.Red);
             shape.Alpha = 0.5f;
             AddShape(world, new ScreenTransform { Position = new Vector2(32, 32) }, shape);
+
+            // 执行被测功能，绘制一帧并获取像素。
+            var pixels = Render(world);
+
+            // 断言中心像素等于按标准 Alpha 混合公式独立推导的期望颜色。
+            // 期望 R = 255×0.5 + 32×0.5 = 143.5 取整 143，G 与 B = 0×0.5 + 32×0.5 = 16；
+            // 容差吸收量化与定点混合舍入。
+            AssertScreenPixel(pixels, 32, 32, new Color(143, 16, 16), FilledTolerance);
+        });
+    }
+
+    [Fact]
+    public void 按整体不透明度混合形状()
+    {
+        _deviceFixture.Run(() =>
+        {
+            // 数据准备阶段，相机整体不透明度为 0.5，红色半径 8 实心圆位于 (32,32)，Shape.Alpha 为 1。
+            var world = World.Create();
+            AddCamera(world, ScreenToNdc, renderSettings: new RenderSettings { Opacity = 0.5f });
+            AddShape(
+                world,
+                new ScreenTransform { Position = new Vector2(32, 32) },
+                SolidCircle(8, Color.Red)
+            );
 
             // 执行被测功能，绘制一帧并获取像素。
             var pixels = Render(world);
