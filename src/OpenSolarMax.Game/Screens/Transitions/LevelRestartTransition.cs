@@ -41,7 +41,24 @@ internal class LevelRestartTransitionScreen : AsyncTransitionScreenBase
         (IVisualConfigurableScreen<LevelRestartTransitionState>)PrevScreen;
 
     private IVisualConfigurableScreen<LevelRestartTransitionState>? TargetScreen =>
-        _nextScreenTask.IsCompletedSuccessfully ? _nextScreenTask.Result : null;
+        (IVisualConfigurableScreen<LevelRestartTransitionState>?)base.NextScreen;
+
+    public override void ValidateTarget(Type targetScreenType)
+    {
+        var requiredTargetType = typeof(IVisualConfigurableScreen<LevelRestartTransitionState>);
+        if (!requiredTargetType.IsAssignableFrom(targetScreenType))
+            throw new ArgumentException(
+                $"过渡屏幕 {GetType()} 要求目标类型为 {requiredTargetType}, "
+                    + $"实际目标类型为 {targetScreenType}.",
+                nameof(targetScreenType)
+            );
+    }
+
+    public override void Retarget(IScreen nextScreen)
+    {
+        base.Retarget(nextScreen);
+        _targetDefaultState = null;
+    }
 
     private static readonly TimeSpan _fadeOutDuration = TimeSpan.FromSeconds(0.1);
     private static readonly TimeSpan _fadeInDuration = TimeSpan.FromSeconds(1);
@@ -116,7 +133,7 @@ internal class LevelRestartTransitionScreen : AsyncTransitionScreenBase
             _stage switch
             {
                 Stage.FadeOut => SourceScreen,
-                Stage.FadeIn => _duration < _fadeInDuration ? _nextScreenTask.Result : null,
+                Stage.FadeIn => _duration < _fadeInDuration ? TargetScreen : null,
                 _ => null,
             }
         )?.Update(gameTime);

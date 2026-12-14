@@ -41,7 +41,18 @@ internal class ChapterTransitionScreen(
     public new IVisualConfigurableScreen<ChapterTransitionSourceState> PrevScreen => prevScreen;
 
     public new IVisualConfigurableScreen<ChapterTransitionTargetState>? NextScreen =>
-        nextScreenTask.IsCompletedSuccessfully ? nextScreenTask.Result : null;
+        (IVisualConfigurableScreen<ChapterTransitionTargetState>?)base.NextScreen;
+
+    public override void ValidateTarget(Type targetScreenType)
+    {
+        var requiredTargetType = typeof(IVisualConfigurableScreen<ChapterTransitionTargetState>);
+        if (!requiredTargetType.IsAssignableFrom(targetScreenType))
+            throw new ArgumentException(
+                $"过渡屏幕 {GetType()} 要求目标类型为 {requiredTargetType}, "
+                    + $"实际目标类型为 {targetScreenType}.",
+                nameof(targetScreenType)
+            );
+    }
 
     private const float _firstStageDurationMs = 0.75f;
     private const float _secondStageDurationMs = 0.75f;
@@ -96,7 +107,7 @@ internal class ChapterTransitionScreen(
             _stage switch
             {
                 Stage.First => prevScreen as IScreen,
-                Stage.Second => nextScreenTask.Result,
+                Stage.Second => NextScreen,
                 _ => null,
             }
         )?.Update(gameTime);
@@ -124,16 +135,17 @@ internal class ChapterTransitionScreen(
         else if (_stage == Stage.Wait && nextScreenTask.IsCompleted)
         {
             // 处于等待阶段且下一个界面加载完成时, 进入第二阶段
+            _ = nextScreenTask.Result;
             _stage = Stage.Second;
             _duration = TimeSpan.Zero;
-            nextScreenTask.Result.EnterConfigurationMode();
+            NextScreen!.EnterConfigurationMode();
         }
         else if (_stage == Stage.Second && _duration >= _secondStageDuration)
         {
             // 处于第二阶段且时间足够时, 结束过渡
             _stage = Stage.Stop;
             _duration = TimeSpan.Zero;
-            nextScreenTask.Result.ExitConfigurationMode();
+            NextScreen!.ExitConfigurationMode();
             TransitionState = TransitionState.Completed;
         }
     }
@@ -151,7 +163,7 @@ internal class ChapterTransitionScreen(
             _stage switch
             {
                 Stage.First => prevScreen as IScreen,
-                Stage.Second => nextScreenTask.Result,
+                Stage.Second => NextScreen,
                 _ => null,
             }
         )?.Update(gameTime);
@@ -164,14 +176,14 @@ internal class ChapterTransitionScreen(
             // 自动回到第二阶段
             _stage = Stage.Second;
             _duration = _secondStageDuration;
-            nextScreenTask.Result.EnterConfigurationMode();
+            NextScreen!.EnterConfigurationMode();
         }
         else if (_stage == Stage.Second && _duration <= TimeSpan.Zero)
         {
             // 处于第二阶段且时间归零, 跳过等待, 自动回到第一阶段
             _stage = Stage.First;
             _duration = _firstStageDuration;
-            nextScreenTask.Result.ExitConfigurationMode();
+            NextScreen!.ExitConfigurationMode();
             prevScreen.EnterConfigurationMode();
         }
         else if (_stage == Stage.First && _duration <= TimeSpan.Zero)
@@ -213,7 +225,7 @@ internal class ChapterTransitionScreen(
         }
         else if (_stage is Stage.Second or Stage.Stop)
         {
-            var nextScreen = nextScreenTask.Result;
+            var nextScreen = NextScreen!;
             var progress = _stage is Stage.Stop ? 1 : (float)(_duration / _secondStageDuration);
 
             // 更新后一个界面的视觉效果

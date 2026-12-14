@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Nine.Screens;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Level;
@@ -121,10 +122,11 @@ internal partial class LevelPlayViewModel : ViewModelBase
             TaskCreationOptions.None,
             UiServices.BackgroundScheduler
         );
-        UiServices.ScreenManager.Forward2(
+        UiServices.ScreenManager.Replace2(
             typeof(LevelPlayPage),
             contextTask,
-            typeof(LevelRestartTransitionScreen)
+            typeof(LevelRestartTransitionScreen),
+            ExistingTransitionPolicy.Preserve
         );
     }
 
