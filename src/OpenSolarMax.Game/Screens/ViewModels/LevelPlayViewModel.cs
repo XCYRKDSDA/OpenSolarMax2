@@ -8,14 +8,19 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Systems;
+using OpenSolarMax.Game.Level;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Modding.UI;
+using OpenSolarMax.Game.Screens.Pages;
+using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Sessions;
 
 namespace OpenSolarMax.Game.Screens.ViewModels;
 
 internal partial class LevelPlayViewModel : ViewModelBase
 {
+    private readonly ModSession _modSession;
+    private readonly LevelInfo _levelInfo;
     private readonly LevelSession _session;
     private readonly Entity _viewEntity;
     private readonly int _levelIndex;
@@ -37,6 +42,9 @@ internal partial class LevelPlayViewModel : ViewModelBase
     [ObservableProperty]
     private ICommand _exitCommand;
 
+    [ObservableProperty]
+    private ICommand _restartCommand;
+
     public World World => _session.World;
 
     public AggregateSystem RenderSystem => _session.RenderSystems;
@@ -45,18 +53,23 @@ internal partial class LevelPlayViewModel : ViewModelBase
 
     public LevelPlayViewModel(
         LevelSession session,
+        ModSession modSession,
+        LevelInfo levelInfo,
         Texture2D background,
         int levelIndex,
         IUiServices uiServices
     )
         : base(uiServices)
     {
-        // 记录会话
+        // 记录会话与关卡来源
+        _modSession = modSession;
+        _levelInfo = levelInfo;
         _session = session;
         _background = background;
         _levelIndex = levelIndex;
 
         _exitCommand = new RelayCommand(OnExit);
+        _restartCommand = new RelayCommand(OnRestart);
 
         // 查找相机
         var viewDesc = new QueryDescription().WithAll<ViewTag>();
@@ -84,7 +97,35 @@ internal partial class LevelPlayViewModel : ViewModelBase
         // 避免在正在过渡时触发过渡
         if (UiServices.ScreenManager.Transitioning)
             return;
+
         UiServices.ScreenManager.Backward();
+    }
+
+    private void OnRestart()
+    {
+        // 避免在正在过渡或已经开始自动退出时触发过渡
+        if (_autoExitHandled || UiServices.ScreenManager.Transitioning)
+            return;
+
+        var background = Background;
+        var contextTask = Task<object?>.Factory.StartNew(
+            () =>
+                new LevelPlayPageContext(
+                    _modSession.LoadLevel(_levelInfo),
+                    _modSession,
+                    _levelInfo,
+                    background,
+                    _levelIndex
+                ),
+            CancellationToken.None,
+            TaskCreationOptions.None,
+            UiServices.BackgroundScheduler
+        );
+        UiServices.ScreenManager.Forward2(
+            typeof(LevelPlayPage),
+            contextTask,
+            typeof(LevelRestartTransitionScreen)
+        );
     }
 
     public override void OnActivated()
@@ -98,7 +139,7 @@ internal partial class LevelPlayViewModel : ViewModelBase
     {
         _session.Update(gameTime);
 
-        if (_autoExitHandled)
+        if (_autoExitHandled || UiServices.ScreenManager.Transitioning)
             return;
 
         var exiting = false;
