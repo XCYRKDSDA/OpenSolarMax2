@@ -103,7 +103,7 @@ public class LevelSessionPlayingPhaseTransitionTest(GraphicsDeviceFixture device
         // 执行被测功能，通过公开会话接口加载测试关卡模组与其中唯一关卡。
         using var session = new GameSession(services);
         var modInfo = session.Mods[0];
-        using var modLifetime = session.LoadMod(modInfo);
+        using var modLifetime = session.LoadMod(LevelMod.LoadFrom(modInfo));
         var levelInfo = modLifetime.Value.Levels[0];
         using var level = modLifetime.Value.LoadLevel(levelInfo);
 

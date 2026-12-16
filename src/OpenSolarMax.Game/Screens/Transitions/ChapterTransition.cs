@@ -9,27 +9,30 @@ namespace OpenSolarMax.Game.Screens.Transitions;
 /// 从主界面到选关界面或者选关界面内部过渡时, 前一个界面的视觉状态
 /// </summary>
 /// <param name="PreviewScaling">预览区域的放缩</param>
-/// <param name="BackgroundTextureAnchor">滚动背景的纹理锚点</param>
-/// <param name="BackgroundAnchorInViewport">滚动背景的视口目标点</param>
+/// <param name="BackgroundOpacity">背景层透明度</param>
+/// <param name="ForegroundOpacity">前景内容透明度</param>
 internal record ChapterTransitionSourceState(
     float PreviewScaling,
-    float BackgroundTextureAnchor,
-    float BackgroundAnchorInViewport
+    float BackgroundOpacity,
+    float ForegroundOpacity
 );
 
 /// <summary>
 /// 从主界面到选关界面或者选关界面内部过渡时, 后一个界面的视觉状态
 /// </summary>
 /// <param name="PreviewCustomFadeIn">预览区域的内置淡化程度</param>
-/// <param name="BackgroundTextureAnchor">滚动背景的纹理锚点</param>
-/// <param name="BackgroundAnchorInViewport">滚动背景的视口目标点</param>
+/// <param name="BackgroundOpacity">背景层透明度</param>
+/// <param name="ForegroundOpacity">前景内容透明度</param>
 internal record ChapterTransitionTargetState(
     float PreviewCustomFadeIn,
-    float BackgroundTextureAnchor,
-    float BackgroundAnchorInViewport
+    float BackgroundOpacity,
+    float ForegroundOpacity
 );
 
-internal record ChapterTransitionContext(Texture2D Background);
+internal record ChapterTransitionContext(
+    Texture2D TargetBackground,
+    float TargetBackgroundTextureAnchor
+);
 
 internal class ChapterTransitionScreen(
     IVisualConfigurableScreen<ChapterTransitionSourceState> prevScreen,
@@ -46,28 +49,16 @@ internal class ChapterTransitionScreen(
     private const float _firstStageDurationMs = 0.75f;
     private const float _secondStageDurationMs = 0.75f;
 
-    private ChapterTransitionSourceState? _sourceDefaultState = null;
-
     private readonly TimeSpan _firstStageDuration = TimeSpan.FromSeconds(_firstStageDurationMs);
     private readonly TimeSpan _secondStageDuration = TimeSpan.FromSeconds(_secondStageDurationMs);
 
-    private readonly RenderTarget2D _renderCache = new(
-        uiServices.GraphicsDevice,
-        uiServices.GraphicsDevice.PresentationParameters.BackBufferWidth,
-        uiServices.GraphicsDevice.PresentationParameters.BackBufferHeight,
-        false,
-        SurfaceFormat.Color,
-        DepthFormat.None,
-        0,
-        RenderTargetUsage.PreserveContents
-    );
-
-    private readonly SpriteBatch _spriteBatch = new(uiServices.GraphicsDevice, 1);
-
-    private readonly HorizontalScrollingBackground _background = new(uiServices.GraphicsDevice)
+    private readonly HorizontalScrollingBackground _targetBackground = new(
+        uiServices.GraphicsDevice
+    )
     {
-        Texture = ctx.Background,
+        Texture = ctx.TargetBackground,
         ControlMode = ScrollingBackgroundControlMode.Manual,
+        TextureAnchor = ctx.TargetBackgroundTextureAnchor,
     };
 
     private enum Stage
@@ -82,6 +73,14 @@ internal class ChapterTransitionScreen(
     private Stage _stage = Stage.Start;
 
     private TimeSpan _duration = TimeSpan.Zero;
+
+    private static float EaseInOut(float x)
+    {
+        if (x < 0.5f)
+            return MathF.Pow(x * 2, 3) / 2;
+        else
+            return MathF.Pow(x * 2 - 2, 3) / 2 + 1;
+    }
 
     public override void Update(GameTime gameTime)
     {
@@ -110,9 +109,6 @@ internal class ChapterTransitionScreen(
             _stage = Stage.First;
             _duration = TimeSpan.Zero;
             prevScreen.EnterConfigurationMode();
-            _sourceDefaultState = prevScreen.GetDefaultVisualState()!;
-            _background.TextureAnchor = _sourceDefaultState.BackgroundTextureAnchor;
-            _background.TargetAnchorInViewport = _sourceDefaultState.BackgroundAnchorInViewport;
         }
         else if (_stage == Stage.First && _duration >= _firstStageDuration)
         {
@@ -186,61 +182,65 @@ internal class ChapterTransitionScreen(
 
     public override void Draw(GameTime gameTime)
     {
-        var originalRenderTargets = uiServices.GraphicsDevice.GetRenderTargets();
+        uiServices.GraphicsDevice.Clear(Color.Black);
 
-        float? alpha = null;
-
-        // 按阶段绘制叠加层
-        uiServices.GraphicsDevice.SetRenderTarget(_renderCache);
-        uiServices.GraphicsDevice.Clear(Color.Transparent);
-        if (_stage is Stage.Start or Stage.First)
+        if (_stage is Stage.Start or Stage.First or Stage.Wait)
         {
-            var progress = (float)(_duration / _firstStageDuration);
+            // 目标视图加载完成后使用目标视图绘制，否则使用内置目标背景。
+            // 先画目标界面打底，然后逐渐降低源界面透明度，以实现渐出
+            if (NextScreen is { } targetScreen)
+            {
+                targetScreen.ApplyVisualState(new ChapterTransitionTargetState(1, 1, 0));
+                targetScreen.Draw(gameTime);
+            }
+            else
+            {
+                _targetBackground.Opacity = 1;
+                _targetBackground.Draw(gameTime);
+            }
+
+            var progress = _stage switch
+            {
+                Stage.Start => 0f,
+                Stage.First => (float)(_duration / _firstStageDuration),
+                Stage.Wait => 1f,
+                _ => throw new IndexOutOfRangeException(),
+            };
 
             // 更新前一个界面的视觉效果
             var prevPreviewScaling = 1 + MathF.Pow(progress, 3);
             prevScreen.ApplyVisualState(
                 new ChapterTransitionSourceState(
                     prevPreviewScaling,
-                    _sourceDefaultState!.BackgroundTextureAnchor,
-                    _sourceDefaultState!.BackgroundAnchorInViewport
+                    1 - EaseInOut(progress * 0.5f),
+                    _stage is Stage.Start or Stage.First ? 1 - MathF.Pow(progress, 3) : 0
                 )
             );
 
             // 绘制前一个界面
             prevScreen.Draw(gameTime);
-            alpha = 1 - MathF.Pow(progress, 3);
         }
         else if (_stage is Stage.Second or Stage.Stop)
         {
+            // 源视图打底，然后逐渐升高目标界面透明度，以实现渐入
+            prevScreen.ApplyVisualState(new ChapterTransitionSourceState(1, 1, 0));
+            prevScreen.Draw(gameTime);
+
             var nextScreen = nextScreenTask.Result;
             var progress = _stage is Stage.Stop ? 1 : (float)(_duration / _secondStageDuration);
 
             // 更新后一个界面的视觉效果
             var nextPreviewFadeIn = MathF.Pow(progress - 1, 3) + 1;
-            nextScreen!.ApplyVisualState(
+            nextScreen.ApplyVisualState(
                 new ChapterTransitionTargetState(
                     nextPreviewFadeIn,
-                    _sourceDefaultState!.BackgroundTextureAnchor,
-                    _sourceDefaultState!.BackgroundAnchorInViewport
+                    EaseInOut(0.5f + progress * 0.5f),
+                    nextPreviewFadeIn
                 )
             );
 
             // 绘制后一个界面
             nextScreen.Draw(gameTime);
-            alpha = MathF.Pow(progress - 1, 3) + 1;
         }
-
-        // 画背景
-        uiServices.GraphicsDevice.SetRenderTargets(originalRenderTargets);
-        uiServices.GraphicsDevice.Clear(Color.Black);
-        _background.Draw(gameTime);
-
-        // 叠加界面
-        if (alpha is null)
-            return;
-        _spriteBatch.Begin();
-        _spriteBatch.Draw(_renderCache, Vector2.Zero, Color.White * alpha.Value);
-        _spriteBatch.End();
     }
 }

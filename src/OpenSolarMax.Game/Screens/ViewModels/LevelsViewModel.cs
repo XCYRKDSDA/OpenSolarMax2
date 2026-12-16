@@ -69,46 +69,12 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
 
     public BackgroundScrolling BackgroundScrolling { get; }
 
-    /// <summary>
-    /// 按照玩家游玩进度，自动选择目标关卡：
-    /// 从上次游玩的关卡开始，选择它及其后第一个未通关的关卡；没有则停留在上次游玩的关卡
-    /// </summary>
-    private static int FindInitializeIndex(
-        IReadOnlyList<string> levelNames,
-        string? lastPlayedLevel,
-        ISet<string> clearedLevels
-    )
-    {
-        var lastPlayedIndex = -1;
-        if (lastPlayedLevel is not null)
-        {
-            for (var i = 0; i < levelNames.Count; i++)
-            {
-                if (levelNames[i] == lastPlayedLevel)
-                {
-                    lastPlayedIndex = i;
-                    break;
-                }
-            }
-        }
-
-        if (lastPlayedIndex < 0)
-            return 0;
-
-        for (var i = lastPlayedIndex; i < levelNames.Count; i++)
-        {
-            if (!clearedLevels.Contains(levelNames[i]))
-                return i;
-        }
-
-        return lastPlayedIndex;
-    }
-
     public LevelsViewModel(
         Lifetime<ModSession> modSessionHandle,
         List<(LevelInfo Info, Lifetime<LevelSession> Preview)> levelPreviews,
         Texture2D background,
         SafeFmodEventDescription? themeMusic,
+        int initializeIndex,
         IUiServices uiServices
     )
         : base(uiServices)
@@ -121,20 +87,16 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         _loadedLevelPreviews = levelPreviews;
         _pageBackground = background;
         _music = themeMusic;
-        BackgroundScrolling = modSessionHandle.Value.ModInfo.BackgroundScrolling;
-
-        // 生成小字
-        _items = [.. _loadedLevelPreviews.Select(p => p.Info.Name)];
-
-        // 根据游玩记录自动选择关卡
-        var progress = uiServices.UserData.LevelProgress.Mods[
-            modSessionHandle.Value.ModInfo.FullName
-        ];
-        InitializeIndex = FindInitializeIndex(
-            _items,
-            progress.LastPlayedLevel,
-            progress.ClearedLevels
+        // 相对间距以进入时的初始焦点为基准位置，继承配置中的纹理锚点
+        var scrolling = modSessionHandle.Value.ModInfo.BackgroundScrolling;
+        BackgroundScrolling = scrolling.Spacing.Match(
+            _ => scrolling,
+            relative => new BackgroundScrolling(initializeIndex, scrolling.TextureAnchor, relative)
         );
+
+        // 导航发起时已经确定初始焦点，目标页面直接复用
+        _items = [.. _loadedLevelPreviews.Select(p => p.Info.Name)];
+        InitializeIndex = initializeIndex;
         _primaryItemIndex = InitializeIndex;
         _primaryItemPreview = new WorldRenderer(
             _loadedLevelPreviews[InitializeIndex].Preview.Value.World,
