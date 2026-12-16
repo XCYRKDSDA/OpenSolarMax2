@@ -25,14 +25,19 @@ holding_threshold_seconds = 0.5
 
 # 可视化系统相关
 
+[systems.visualization]
+# 原版 S2 的 lineDist = 150 * size；本项目 ReferenceSize.Radius = 64 * size
+base_radius_multiplier = 2.34375 # 75 / 32
+
 [systems.visualization.anchored_ships]
 text.size = 28
 text.template = "{0}"
 shadow.distance = 2
 shadow.density = 0.6
 label.offset_multipliers = { x = 0.6, y = 0.72 }
-ring.radius_multiplier = 2.4
-ring.thickness = 3
+ring.offset = 0
+ring.thickness = 2
+ring.alpha = 1
 ring.label.radius_multiplier = 3
 ring.gap.deg = 3
 
@@ -54,11 +59,13 @@ text.size = 18
 text.color = "red"
 
 [systems.visualization.maneuvering_visual_appearance]
-ring.radius_multiplier = 2.4
-ring.offset = -8
-ring.thickness = 4
+ring.offset = -4
+ring.thickness = 3
+ring.alpha = 0.8
 ring.blocked.color = "red"
-line.thickness = 4
+line.offset = -5
+line.thickness = 3
+line.alpha = 0.8
 line.color = "white"
 line.blocked.color = "red"
 
@@ -66,7 +73,7 @@ line.blocked.color = "red"
 thickness = 4
 color = "white * 0.5"
 
-# 悬停发光的 radius_multiplier 与 offset 必须与 systems.visualization.maneuvering_visual_appearance 的 ring.radius_multiplier、ring.offset 保持一致，保证发光外缘与细环重合
+# 悬停发光使用独立的外观参数
 [systems.visualization.hover_glow]
 radius_multiplier = 2.4
 offset = -8
