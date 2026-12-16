@@ -30,7 +30,7 @@ public sealed partial class TransitFromChargingToTravellingSystem(
 ) : IDelayedCalcSystem
 {
     private readonly SafeFmodEventDescription _travelBegunSoundEvent =
-        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/ShipBegun");
+        assets.Load<SafeFmodEventDescription>($"{Content.Sounds.Master_bank}:/JumpStart");
 
     [Query]
     [All<JumpingStatus, SoundEffect>]

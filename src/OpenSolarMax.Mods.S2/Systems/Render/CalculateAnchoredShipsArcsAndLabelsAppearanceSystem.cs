@@ -45,9 +45,13 @@ namespace OpenSolarMax.Mods.S2.Systems;
 public sealed partial class CalculateAnchoredShipsArcsAndLabelsAppearanceSystem(
     World world,
     IAssetsManager assets,
+    [Section("systems:visualization")] IConfiguration visualizationConfigs,
     [Section("systems:visualization:anchored_ships")] IConfiguration configs
 ) : ICalcSystem
 {
+    private readonly float _baseRadiusMultiplier = visualizationConfigs.RequireValue<float>(
+        "base_radius_multiplier"
+    );
     private readonly float _textSize = configs.RequireValue<float>("text:size");
     private readonly float _shadowDistance = configs.RequireValue<float>("shadow:distance");
     private readonly float _shadowDensity = configs.RequireValue<float>("shadow:density");
@@ -59,10 +63,9 @@ public sealed partial class CalculateAnchoredShipsArcsAndLabelsAppearanceSystem(
         "label:offset_multipliers:y"
     );
 
-    private readonly float _ringRadiusFactor = configs.RequireValue<float>(
-        "ring:radius_multiplier"
-    );
+    private readonly float _ringOffset = configs.RequireValue<float>("ring:offset");
     private readonly float _ringThickness = configs.RequireValue<float>("ring:thickness");
+    private readonly float _ringAlpha = configs.RequireValue<float>("ring:alpha");
     private readonly float _labelRadiusFactor = configs.RequireValue<float>(
         "ring:label:radius_multiplier"
     );
@@ -114,13 +117,16 @@ public sealed partial class CalculateAnchoredShipsArcsAndLabelsAppearanceSystem(
 
         shape.Geometry = new Shape.Arc(
             Vector2.Zero,
-            size.Radius * _ringRadiusFactor * projection.WorldToScreenHorizontalScale,
+            size.Radius * _baseRadiusMultiplier * projection.WorldToScreenHorizontalScale,
             startAngle,
             sweepAngle
         );
         shape.Fill = Color.Transparent;
         shape.Border = display.Colors[index];
         shape.BorderThickness = _ringThickness;
+        shape.BorderOffset = _ringOffset;
+        shape.BorderAlignment = Shape.ThicknessAlignment.Inside;
+        shape.Alpha = _ringAlpha;
     }
 
     [Query]

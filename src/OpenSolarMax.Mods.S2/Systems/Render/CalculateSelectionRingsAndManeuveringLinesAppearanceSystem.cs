@@ -43,26 +43,30 @@ namespace OpenSolarMax.Mods.S2.Systems;
 [ExecuteAfter(typeof(ApplyUiAnimationSystem), "默认动画系统优先执行", typeof(Shape))]
 public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearanceSystem(
     World world,
+    [Section("systems:visualization")] IConfiguration visualizationConfigs,
     [Section("systems:visualization:maneuvering_visual_appearance")] IConfiguration configs,
     [Section("applier:selection_ring")] IConfiguration selectionRingConfigs
 ) : ICalcSystem
 {
-    private readonly float _ringRadiusFactor = configs.RequireValue<float>(
-        "ring:radius_multiplier"
+    private readonly float _baseRadiusMultiplier = visualizationConfigs.RequireValue<float>(
+        "base_radius_multiplier"
     );
     private readonly float _ringOffset = configs.RequireValue<float>("ring:offset");
     private readonly float _ringThickness = configs.RequireValue<float>("ring:thickness");
+    private readonly float _ringAlpha = configs.RequireValue<float>("ring:alpha");
     private readonly Color _selectedRingColor = selectionRingConfigs.RequireValue<Color>("color");
     private readonly Color _blockedRingColor = configs.RequireValue<Color>("ring:blocked:color");
 
+    private readonly float _lineOffset = configs.RequireValue<float>("line:offset");
     private readonly float _lineThickness = configs.RequireValue<float>("line:thickness");
+    private readonly float _lineAlpha = configs.RequireValue<float>("line:alpha");
     private readonly Color _lineColor = configs.RequireValue<Color>("line:color");
     private readonly Color _blockedLineColor = configs.RequireValue<Color>("line:blocked:color");
 
     #region 选择圈相关几何与颜色
 
     private float CalculateRingRadius(Entity planet, float projectionScale) =>
-        planet.Get<ReferenceSize>().Radius * _ringRadiusFactor * projectionScale;
+        planet.Get<ReferenceSize>().Radius * _baseRadiusMultiplier * projectionScale;
 
     private Shape.Circle MakeRingGeometry(Entity planet, float projectionScale) =>
         new(Vector2.Zero, CalculateRingRadius(planet, projectionScale));
@@ -119,7 +123,8 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         shape.Border = CalculateRingColor(relation.Planet, relation.View);
         shape.BorderThickness = _ringThickness;
         shape.BorderOffset = _ringOffset;
-        shape.Alpha = 1f;
+        shape.BorderAlignment = Shape.ThicknessAlignment.Inside;
+        shape.Alpha = _ringAlpha;
     }
 
     [Query]
@@ -137,7 +142,8 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         shape.Border = CalculateRingColor(relation.Planet, relation.View);
         shape.BorderThickness = _ringThickness;
         shape.BorderOffset = _ringOffset;
-        shape.Alpha = 1f;
+        shape.BorderAlignment = Shape.ThicknessAlignment.Inside;
+        shape.Alpha = _ringAlpha;
     }
 
     #endregion
@@ -172,7 +178,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
 
         var startRadius =
             CalculateRingRadius(source.Planet, projection.WorldToScreenHorizontalScale)
-            + _ringOffset;
+            + _lineOffset;
 
         // 计算目标位置和目标选择圈尺寸
         ref readonly var targetPose = ref target.Target.Get<AbsoluteTransform>();
@@ -182,7 +188,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         // 目标可能是天体，也可能是视图的光标；通过参考尺寸组件决定线段终点与圈边缘的距离
         var endRadius = target.Target.Has<ReferenceSize>()
             ? CalculateRingRadius(target.Target, projection.WorldToScreenHorizontalScale)
-                + _ringOffset
+                + _lineOffset
             : 0f;
 
         // 根据可达性设置颜色
@@ -197,7 +203,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
 
         transform.Rotation = MathF.Atan2(delta.Y, delta.X);
         shape.Geometry = new Shape.Line(startRadius, end);
-        shape.Alpha = 1f;
+        shape.Alpha = _lineAlpha;
         shape.Scale = 1f;
     }
 

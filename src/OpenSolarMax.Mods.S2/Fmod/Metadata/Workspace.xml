@@ -1,35 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <objects serializationModel="Studio.02.03.00">
-	<object class="Workspace" id="{b4dc4eaf-b83f-45af-b4e0-3383aeb2ca84}">
+	<object class="Workspace" id="{d3aa6d3c-d2d4-4537-af8b-073c1b8eadab}">
+		<property name="builtBanksOutputDirectory">
+			<value>/home/xcy/development/projects/OpenSolarMax2/src/OpenSolarMax.Mods.S2/obj/Debug/net8.0/fmod/Fmod/Mods.S2</value>
+		</property>
 		<relationship name="masterEventFolder">
-			<destination>{f143786b-2b55-41b7-8102-3440223eb8a2}</destination>
+			<destination>{159aea39-5f87-41fc-8eaf-425a40ffc7e2}</destination>
 		</relationship>
 		<relationship name="masterTagFolder">
-			<destination>{52454f89-20fd-49b8-aa09-9202c324263c}</destination>
+			<destination>{d181f31b-22f6-4bd4-b2e1-4c82c40dbda3}</destination>
 		</relationship>
 		<relationship name="masterEffectPresetFolder">
-			<destination>{c128445f-2d19-45fa-ad8a-d795d03b9ba0}</destination>
+			<destination>{808ecfb9-d295-49b4-abcf-be50d7d3ae0c}</destination>
 		</relationship>
 		<relationship name="masterParameterPresetFolder">
-			<destination>{5886e36b-7124-49de-a588-8a5f921a34fc}</destination>
+			<destination>{a3e6e3f8-203c-44c1-85cf-c332d8939242}</destination>
 		</relationship>
 		<relationship name="masterBankFolder">
-			<destination>{2cfd12ae-f6e0-4402-8554-0d5c3a5dc885}</destination>
+			<destination>{b48748f0-7f29-4de0-9125-4f5b7367c57a}</destination>
 		</relationship>
 		<relationship name="masterSandboxFolder">
-			<destination>{59e4d279-f899-428e-a27b-cfe4e3ea78c8}</destination>
+			<destination>{175b3e44-666c-414c-9218-703eb00164ec}</destination>
 		</relationship>
 		<relationship name="masterAssetFolder">
-			<destination>{fb880bf5-e8a9-4773-8700-ba4074067395}</destination>
+			<destination>{b6116988-1f7c-4452-8faf-b3a322be0c6f}</destination>
 		</relationship>
 		<relationship name="mixer">
-			<destination>{09e66ce7-9fae-4911-b06c-bff4fd85fb72}</destination>
+			<destination>{0333d2c4-4aa6-475f-886b-1cd64da0fe2c}</destination>
 		</relationship>
 		<relationship name="profilerSessionFolder">
-			<destination>{908a0595-eac5-4daa-b274-997cb5503894}</destination>
+			<destination>{6c15d5e3-8f04-4538-8447-53c131adb707}</destination>
 		</relationship>
 		<relationship name="platforms">
-			<destination>{420474d7-cbf3-47d8-a229-eedf586adade}</destination>
+			<destination>{5a8f4192-2fc6-46b1-b78c-f7aa2de87b58}</destination>
 		</relationship>
 	</object>
 </objects>
