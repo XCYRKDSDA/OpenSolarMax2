@@ -13,6 +13,8 @@ using OpenSolarMax.Game.Screens.Pages;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.Screens.Views;
 using OpenSolarMax.Game.Sessions;
+using OpenSolarMax.Game.UserData;
+using OpenSolarMax.Game.UserData.Progress;
 using OpenSolarMax.Game.Utils;
 using FmodStudioSystem = FMOD.Studio.System;
 using XNAGame = Microsoft.Xna.Framework.Game;
@@ -43,6 +45,8 @@ public class SolarMax : XNAGame, IUiServices
     private TaskScheduler _loadingTaskScheduler;
 
     private GameSession _gameSession;
+
+    private IUserDataService _userDataService = null!;
 
     public SolarMax()
     {
@@ -81,6 +85,8 @@ public class SolarMax : XNAGame, IUiServices
 
     public IFolders Folders => _folders;
 
+    public IUserDataService UserData => _userDataService;
+
     internal GameSession GameSession => _gameSession;
 
     public ScreenManager ScreenManager => _globalScreenManager;
@@ -100,6 +106,9 @@ public class SolarMax : XNAGame, IUiServices
         _envs = new Envs();
         _paths = new Paths();
         _folders = new Folders(_envs, _paths);
+
+        // 初始化用户数据服务
+        _userDataService = new UserDataService(new LevelProgressService(_folders));
 
         // 初始化模组管理器
         _gameSession = new GameSession(this);

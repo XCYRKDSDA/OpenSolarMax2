@@ -15,6 +15,7 @@ using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Screens.Pages;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Sessions;
+using OpenSolarMax.Game.UserData.Progress;
 
 namespace OpenSolarMax.Game.Screens.ViewModels;
 
@@ -25,11 +26,17 @@ internal partial class LevelPlayViewModel : ViewModelBase
     private readonly LevelSession _session;
     private readonly Entity _viewEntity;
     private readonly int _levelIndex;
+    private readonly IModLevelProgress _progress;
 
     /// <summary>
     /// 自动退出是否已触发，保证只退出一次
     /// </summary>
     private bool _autoExitHandled;
+
+    /// <summary>
+    /// 通关进度是否已保存，保证只保存一次
+    /// </summary>
+    private bool _clearProgressSaved;
 
     [ObservableProperty]
     private bool _paused = false;
@@ -68,6 +75,7 @@ internal partial class LevelPlayViewModel : ViewModelBase
         _session = session;
         _background = background;
         _levelIndex = levelIndex;
+        _progress = UiServices.UserData.LevelProgress.Mods[_modSession.ModInfo.FullName];
 
         _exitCommand = new RelayCommand(OnExit);
         _restartCommand = new RelayCommand(OnRestart);
@@ -135,11 +143,22 @@ internal partial class LevelPlayViewModel : ViewModelBase
         // 声明了关卡音乐就切换过去，未声明则维持当前曲目
         if (_session.Music is { } music)
             UiServices.Music.Play(music, TimeSpan.FromSeconds(1));
+
+        // 标记最近游玩的关卡
+        _progress.LastPlayedLevel = _levelInfo.Name;
     }
 
     public override void Update(GameTime gameTime)
     {
         _session.Update(gameTime);
+
+        var cleared = _viewEntity.Get<LevelClearState>().Status == ClearStatus.Cleared;
+        if (cleared && !_clearProgressSaved)
+        {
+            // 记录关卡已通关
+            _clearProgressSaved = true;
+            _progress.ClearedLevels.Add(_levelInfo.Name);
+        }
 
         if (_autoExitHandled || UiServices.ScreenManager.Transitioning)
             return;
@@ -152,7 +171,6 @@ internal partial class LevelPlayViewModel : ViewModelBase
         if (!exiting)
             return;
 
-        var cleared = _viewEntity.Get<LevelClearState>().Status == ClearStatus.Cleared;
         _autoExitHandled = true;
         var query = cleared
             ? new Dictionary<string, object> { ["reveal"] = _levelIndex + 1 }

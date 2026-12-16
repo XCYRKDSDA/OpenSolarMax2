@@ -27,6 +27,7 @@ public sealed class ModSession : IDisposable
 
     private const int _previewCacheCapacity = 16;
 
+    private readonly LevelMod _levelMod;
     private readonly ImmutableArray<BehaviorMod> _behaviorMods;
     private readonly ImmutableArray<ContentMod> _contentMods;
     private readonly IAssetsManager _localAssets;
@@ -39,7 +40,6 @@ public sealed class ModSession : IDisposable
     private readonly BehaviorBranch _gameplayBranch;
     private readonly BehaviorBranch _previewBranch;
 
-    private readonly IReadOnlyList<LevelInfo> _levels;
     private readonly IScopedCache<LevelInfo, LevelSession> _previewCache = new ConcurrentLruBuilder<
         LevelInfo,
         LevelSession
@@ -54,7 +54,7 @@ public sealed class ModSession : IDisposable
     public LevelModInfo ModInfo { get; }
 
     public ModSession(
-        LevelModInfo info,
+        LevelMod levelMod,
         ImmutableArray<BehaviorMod> behaviorMods,
         ImmutableArray<ContentMod> contentMods,
         IAssetsManager localAssets,
@@ -65,15 +65,16 @@ public sealed class ModSession : IDisposable
         IGameServices services
     )
     {
+        _levelMod = levelMod;
         _behaviorMods = behaviorMods;
         _contentMods = contentMods;
-        ModInfo = info;
+        ModInfo = levelMod.Info;
         _localAssets = localAssets;
         _localConfigs = localConfigs;
         _services = services;
 
         // 解析主题音乐；模组未声明则为 null
-        _music = info.Music is { } music
+        _music = levelMod.Info.Music is { } music
             ? _localAssets.Load<SafeFmodEventDescription>(music)
             : null;
 
@@ -81,15 +82,9 @@ public sealed class ModSession : IDisposable
 
         _gameplayBranch = BuildBranch(gameplayBehaviors);
         _previewBranch = BuildBranch(previewBehaviors);
-
-        _levels = info
-            .Levels.EnumerateFiles("*.json")
-            .Where(f => !f.Name.StartsWith('.'))
-            .Select(f => new LevelInfo(f.NameWithoutExtension, f))
-            .ToList();
     }
 
-    public IReadOnlyList<LevelInfo> Levels => _levels;
+    public IReadOnlyList<LevelInfo> Levels => _levelMod.Levels;
 
     /// <summary>
     /// 模组的主题音乐；未声明时为 null

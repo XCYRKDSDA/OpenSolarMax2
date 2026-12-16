@@ -11,6 +11,7 @@ using OpenSolarMax.Game.Screens.Pages;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Sessions;
 using OpenSolarMax.Game.UI;
+using OpenSolarMax.Game.UserData.Progress;
 
 namespace OpenSolarMax.Game.Screens.ViewModels;
 
@@ -196,6 +197,40 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
     private static float BackgroundTextureAnchorOf(LevelModInfo info) =>
         info.BackgroundScrolling.TextureAnchor;
 
+    /// <summary>
+    /// 按照玩家游玩进度，自动选择目标关卡：
+    /// 从上次游玩的关卡开始，选择它及其后第一个未通关的关卡；没有则停留在上次游玩的关卡
+    /// </summary>
+    private static int FindInitializeIndex(LevelMod levelMod, IModProgressCollection progress)
+    {
+        var levels = levelMod.Levels;
+        var modProgress = progress[levelMod.Info.FullName];
+        var clearedLevels = modProgress.ClearedLevels;
+        var lastPlayedIndex = -1;
+        if (modProgress.LastPlayedLevel is { } lastPlayedLevel)
+        {
+            for (var i = 0; i < levels.Count; i++)
+            {
+                if (levels[i].Name == lastPlayedLevel)
+                {
+                    lastPlayedIndex = i;
+                    break;
+                }
+            }
+        }
+
+        if (lastPlayedIndex < 0)
+            return 0;
+
+        for (var i = lastPlayedIndex; i < levels.Count; i++)
+        {
+            if (!clearedLevels.Contains(levels[i].Name))
+                return i;
+        }
+
+        return lastPlayedIndex;
+    }
+
     private void OnSelectItem(int idx)
     {
         // 避免在正在过渡时触发过渡
@@ -205,8 +240,25 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
         if (idx < _builtinPreviews.Count)
             return;
         var levelModIndex = idx - _builtinPreviews.Count;
+        var levelMod = _levelMods[levelModIndex];
+        var loadedLevelMod = LevelMod.LoadFrom(levelMod.Info);
+        // 查找进入选关界面时默认所在的关卡
+        var initializeIndex = FindInitializeIndex(
+            loadedLevelMod,
+            UiServices.UserData.LevelProgress.Mods
+        );
+        // 计算上述关卡对应的背景偏移：
+        // 绝对间距按配置外推；相对间距继承主菜单模组条目的背景锚点
+        var targetScrolling = loadedLevelMod.Info.BackgroundScrolling;
+        var targetBackgroundTextureAnchor = targetScrolling.Spacing.Match(
+            absolute =>
+                targetScrolling.TextureAnchor
+                + (initializeIndex - targetScrolling.Position) * absolute.TextureAnchorPerPosition,
+            relative => targetScrolling.TextureAnchor
+        );
+        // 异步加载选关界面
         var contextLoadTask = Task<object?>.Factory.StartNew(
-            () => Load(_levelMods[levelModIndex], _gameSession),
+            () => Load(levelMod, _gameSession, loadedLevelMod, initializeIndex),
             CancellationToken.None,
             TaskCreationOptions.None,
             UiServices.BackgroundScheduler
@@ -215,7 +267,7 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
             typeof(ChapterPage),
             contextLoadTask,
             typeof(ChapterTransitionScreen),
-            new ChapterTransitionContext(_levelMods[levelModIndex].Background!)
+            new ChapterTransitionContext(levelMod.Background!, targetBackgroundTextureAnchor)
         );
     }
 
@@ -226,20 +278,22 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
 
     private static ChapterPageContext Load(
         PreviewableLevelMod previewableLevelMod,
-        GameSession gameSession
+        GameSession gameSession,
+        LevelMod levelMod,
+        int initializeIndex
     )
     {
-        var levelModInfo = previewableLevelMod.Info;
-        var modSessionHandle = gameSession.LoadMod(levelModInfo);
+        var modSessionHandle = gameSession.LoadMod(levelMod);
         var modSession = modSessionHandle.Value;
-        var levelPreviews = modSession
+        var levelPreviews = levelMod
             .Levels.Select(entry => (Info: entry, Preview: modSession.LoadLevelPreview(entry)))
             .ToList();
         return new ChapterPageContext(
             modSessionHandle,
             levelPreviews,
             previewableLevelMod.Background!,
-            modSession.Music
+            modSession.Music,
+            initializeIndex
         );
     }
 }

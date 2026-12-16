@@ -14,6 +14,10 @@ public class Envs : IEnvs
 
     public bool UseDebugFileSystem => Enabled(Environment.GetEnvironmentVariable("OSM_DEBUG_FS"));
 
+    public string? UserDataDir => Environment.GetEnvironmentVariable("OSM_USER_DATA_DIR");
+
+    public string? UserConfigDir => Environment.GetEnvironmentVariable("OSM_USER_CONFIG_DIR");
+
     private static string[] SplitPaths(string? str)
     {
         return str?.Split(Path.PathSeparator) ?? [];

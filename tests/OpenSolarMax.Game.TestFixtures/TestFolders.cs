@@ -1,5 +1,6 @@
 using OpenSolarMax.Game;
 using Zio;
+using Zio.FileSystems;
 
 namespace OpenSolarMax.Game.TestFixtures;
 
@@ -13,6 +14,10 @@ public sealed class TestFolders(
     IFileSystem levelMods
 ) : IFolders
 {
+    public IFileSystem UserData { get; } = new MemoryFileSystem();
+
+    public IFileSystem UserConfig { get; } = new MemoryFileSystem();
+
     public IFileSystem Content { get; } = content;
 
     public IFileSystem BehaviorMods { get; } = behaviorMods;

@@ -136,6 +136,11 @@ internal class MenuLikeView
         _scrollViewer.Scrolled += ScrollViewerOnScrolled;
         _scrollViewer.Confirmed += ScrollViewerOnConfirmed;
 
+        _pageBackground.TextureAnchor = ResolveBackgroundTextureAnchor(
+            viewModel.BackgroundScrolling,
+            viewModel.InitializeIndex
+        );
+
         _primaryPreview = new FadableImage()
         {
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -184,6 +189,8 @@ internal class MenuLikeView
 
         // 进入界面即把键盘焦点交给查看器，方向键与确认键无需先点击
         _scrollViewer.SetKeyboardFocus();
+
+        UpdateBackgroundOpacities();
     }
 
     private static TextureRegion ToMyra(Nine.Graphics.TextureRegion region) =>
@@ -310,18 +317,52 @@ internal class MenuLikeView
         _secondaryPreview.FadeIn = 0;
         _secondaryPreview.Visible = !primaryOnly;
 
+        UpdateBackgroundOpacities();
+    }
+
+    private void UpdateBackgroundOpacities()
+    {
+        var focus = _scrollViewer.Focus;
+        var absOffset = double.IsNaN(focus.NormalizedOffset) ? 0 : Math.Abs(focus.NormalizedOffset);
+
+        // 先按滚动偏移算出各层自身不透明度：主条目背景随偏移淡出，次条目背景在无主条目时淡入
         // 永远保持 secondary 背景在下
+        float primaryOpacity;
+        float secondaryOpacity;
         if (_primaryBackground.Texture is not null)
         {
-            _primaryBackground.Opacity =
-                (float)Math.Max(1 - absOffset / 2, 0) * _commonBackgroundAlpha;
-            _secondaryBackground.Opacity = 1 * _commonBackgroundAlpha;
+            primaryOpacity = (float)Math.Max(1 - absOffset / 2, 0);
+            secondaryOpacity = _secondaryBackground.Texture is null ? 0 : 1;
         }
         else
         {
-            _secondaryBackground.Opacity =
-                (float)Math.Max(absOffset / 2, 0) * _commonBackgroundAlpha;
+            primaryOpacity = 0;
+            secondaryOpacity = _secondaryBackground.Texture is null
+                ? 0
+                : (float)Math.Max(absOffset / 2, 0);
         }
+
+        // 再叠加整体背景透明度 _commonBackgroundAlpha：
+        // 从上向下逐层计算倍率，使逐层 AlphaBlend 的结果等同于整组背景按 _commonBackgroundAlpha 淡入淡出。
+        // 设上方各层的总透射率为 T，则该层倍率为 α*T / (1 - α*(1-T))；
+        // 分母为 0 表示该层已被上层完全遮住，倍率取 0。
+        var primaryTransmittance = 1 - primaryOpacity;
+        var belowPrimaryTransmittance = primaryTransmittance * (1 - secondaryOpacity);
+        var primaryMultiplier = _commonBackgroundAlpha;
+        var secondaryDenominator = 1 - _commonBackgroundAlpha * (1 - primaryTransmittance);
+        var secondaryMultiplier =
+            secondaryDenominator == 0
+                ? 0
+                : _commonBackgroundAlpha * primaryTransmittance / secondaryDenominator;
+        var pageDenominator = 1 - _commonBackgroundAlpha * (1 - belowPrimaryTransmittance);
+        var pageMultiplier =
+            pageDenominator == 0
+                ? 0
+                : _commonBackgroundAlpha * belowPrimaryTransmittance / pageDenominator;
+
+        _pageBackground.Opacity = pageMultiplier;
+        _secondaryBackground.Opacity = secondaryOpacity * secondaryMultiplier;
+        _primaryBackground.Opacity = primaryOpacity * primaryMultiplier;
     }
 
     private void ScrollViewerOnConfirmed(object? sender, int idx)
@@ -349,15 +390,10 @@ internal class MenuLikeView
         )
         {
             var position = focus.Index + (float)focus.NormalizedOffset / 2;
-            var scrolling = ViewModel.BackgroundScrolling;
-            var spacing = scrolling.Spacing.Match(
-                // 绝对间距
-                abs => abs.TextureAnchorPerPosition,
-                // 相对间距
-                rel => (rel.Multiplier ?? _defaultMultiplier) * _scrollViewer.ItemSpacing
+            _pageBackground.TextureAnchor = ResolveBackgroundTextureAnchor(
+                ViewModel.BackgroundScrolling,
+                position
             );
-            _pageBackground.TextureAnchor =
-                scrolling.TextureAnchor + (position - scrolling.Position) * spacing;
         }
     }
 
@@ -396,17 +432,23 @@ internal class MenuLikeView
         float position
     )
     {
-        var spacing = ViewModel.BackgroundScrolling.Spacing.Match(
+        background.TextureAnchor = textureAnchor;
+        background.TargetAnchorInViewport =
+            _pageBackground.ActualAnchorInViewport
+            + (index - position) * ResolveBackgroundSpacing(ViewModel.BackgroundScrolling);
+    }
+
+    private float ResolveBackgroundSpacing(BackgroundScrolling scrolling) =>
+        scrolling.Spacing.Match(
             // 绝对间距
             abs => abs.TextureAnchorPerPosition,
             // 相对间距
             rel => (rel.Multiplier ?? _defaultMultiplier) * _scrollViewer.ItemSpacing
         );
 
-        background.TextureAnchor = textureAnchor;
-        background.TargetAnchorInViewport =
-            _pageBackground.ActualAnchorInViewport + (index - position) * spacing;
-    }
+    private float ResolveBackgroundTextureAnchor(BackgroundScrolling scrolling, float position) =>
+        scrolling.TextureAnchor
+        + (position - scrolling.Position) * ResolveBackgroundSpacing(scrolling);
 
     public override void Draw(GameTime gameTime)
     {
@@ -469,7 +511,7 @@ internal class MenuLikeView
                     UiServices.GraphicsDevice.PresentationParameters.BackBufferWidth,
                     UiServices.GraphicsDevice.PresentationParameters.BackBufferHeight
                 ),
-                Color.White * _exposure
+                Color.White * (_exposure * _desktop.Opacity)
             );
             _exposureSpriteBatch.End();
 
@@ -567,11 +609,7 @@ internal class MenuLikeView
 
     ChapterTransitionSourceState? IVisualConfigurable<ChapterTransitionSourceState>.GetDefaultVisualState()
     {
-        return new ChapterTransitionSourceState(
-            1,
-            _primaryBackground.TextureAnchor,
-            _primaryBackground.TargetAnchorInViewport
-        );
+        return new ChapterTransitionSourceState(1, _commonBackgroundAlpha, _desktop.Opacity);
     }
 
     void IVisualConfigurable<ChapterTransitionSourceState>.ExitConfigurationMode()
@@ -582,6 +620,11 @@ internal class MenuLikeView
 
         // 恢复第二预览
         _secondaryPreview.Visible = true;
+
+        // 恢复透明度
+        _commonBackgroundAlpha = 1;
+        UpdateBackgroundOpacities();
+        _desktop.Opacity = 1;
     }
 
     void IVisualConfigurable<ChapterTransitionSourceState>.ApplyVisualState(
@@ -589,6 +632,9 @@ internal class MenuLikeView
     )
     {
         _primaryPreview.Scale = new(state.PreviewScaling);
+        _commonBackgroundAlpha = state.BackgroundOpacity;
+        UpdateBackgroundOpacities();
+        _desktop.Opacity = state.ForegroundOpacity;
     }
 
     #endregion
@@ -609,11 +655,7 @@ internal class MenuLikeView
 
     ChapterTransitionTargetState? IVisualConfigurable<ChapterTransitionTargetState>.GetDefaultVisualState()
     {
-        return new ChapterTransitionTargetState(
-            1,
-            _pageBackground.TextureAnchor,
-            _pageBackground.TargetAnchorInViewport
-        );
+        return new ChapterTransitionTargetState(1, _commonBackgroundAlpha, _desktop.Opacity);
     }
 
     void IVisualConfigurable<ChapterTransitionTargetState>.ExitConfigurationMode()
@@ -624,6 +666,11 @@ internal class MenuLikeView
 
         // 恢复第二预览
         _secondaryPreview.Visible = true;
+
+        // 恢复透明度
+        _commonBackgroundAlpha = 1;
+        UpdateBackgroundOpacities();
+        _desktop.Opacity = 1;
     }
 
     void IVisualConfigurable<ChapterTransitionTargetState>.ApplyVisualState(
@@ -631,10 +678,9 @@ internal class MenuLikeView
     )
     {
         _primaryPreview.FadeIn = state.PreviewCustomFadeIn;
-
-        // 渐入时, 以背景预览位置为准
-        _pageBackground.TextureAnchor = state.BackgroundTextureAnchor;
-        _pageBackground.TargetAnchorInViewport = state.BackgroundAnchorInViewport;
+        _commonBackgroundAlpha = state.BackgroundOpacity;
+        UpdateBackgroundOpacities();
+        _desktop.Opacity = state.ForegroundOpacity;
     }
 
     #endregion

@@ -35,7 +35,7 @@ public sealed class GameSession : IDisposable
 
     public IReadOnlyList<LevelModInfo> Mods => _modsManager.LevelMods;
 
-    public Lifetime<ModSession> LoadMod(LevelModInfo info)
+    public Lifetime<ModSession> LoadMod(LevelMod levelMod)
     {
         Scoped<ModSession>? previous = null;
         Lifetime<ModSession> lifetime;
@@ -43,12 +43,12 @@ public sealed class GameSession : IDisposable
         lock (_modCacheLock)
         {
             var scope = _modCache;
-            if (scope is null || _modCacheKey != info)
+            if (scope is null || _modCacheKey != levelMod.Info)
             {
                 previous = scope;
-                scope = new Scoped<ModSession>(BuildMod(info));
+                scope = new Scoped<ModSession>(BuildMod(levelMod));
                 _modCache = scope;
-                _modCacheKey = info;
+                _modCacheKey = levelMod.Info;
             }
 
             // 槽位在本锁内安装、也只在本锁内终止，此处不会失败
@@ -61,8 +61,9 @@ public sealed class GameSession : IDisposable
         return lifetime;
     }
 
-    private ModSession BuildMod(LevelModInfo info)
+    private ModSession BuildMod(LevelMod levelMod)
     {
+        var info = levelMod.Info;
         // 依赖解析
         // 列出所有行为模组和资产模组
         var allBehaviorModInfos = _modsManager.BehaviorMods.ToDictionary(m => m.FullName, m => m);
@@ -204,7 +205,7 @@ public sealed class GameSession : IDisposable
         var localConfigs = localConfigsBuilder.Build();
 
         var session = new ModSession(
-            info,
+            levelMod,
             behaviorModsArray,
             contentModsArray,
             localAssets,

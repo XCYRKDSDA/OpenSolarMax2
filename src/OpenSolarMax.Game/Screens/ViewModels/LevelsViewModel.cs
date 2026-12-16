@@ -74,6 +74,7 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         List<(LevelInfo Info, Lifetime<LevelSession> Preview)> levelPreviews,
         Texture2D background,
         SafeFmodEventDescription? themeMusic,
+        int initializeIndex,
         IUiServices uiServices
     )
         : base(uiServices)
@@ -86,17 +87,20 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
         _loadedLevelPreviews = levelPreviews;
         _pageBackground = background;
         _music = themeMusic;
-        BackgroundScrolling = modSessionHandle.Value.ModInfo.BackgroundScrolling;
+        // 相对间距以进入时的初始焦点为基准位置，继承配置中的纹理锚点
+        var scrolling = modSessionHandle.Value.ModInfo.BackgroundScrolling;
+        BackgroundScrolling = scrolling.Spacing.Match(
+            _ => scrolling,
+            relative => new BackgroundScrolling(initializeIndex, scrolling.TextureAnchor, relative)
+        );
 
-        // 生成小字
+        // 导航发起时已经确定初始焦点，目标页面直接复用
         _items = [.. _loadedLevelPreviews.Select(p => p.Info.Name)];
-
-        // 移动到默认位置
-        InitializeIndex = 0;
-        _primaryItemIndex = 0;
+        InitializeIndex = initializeIndex;
+        _primaryItemIndex = InitializeIndex;
         _primaryItemPreview = new WorldRenderer(
-            _loadedLevelPreviews[0].Preview.Value.World,
-            _loadedLevelPreviews[0].Preview.Value.RenderSystems,
+            _loadedLevelPreviews[InitializeIndex].Preview.Value.World,
+            _loadedLevelPreviews[InitializeIndex].Preview.Value.RenderSystems,
             uiServices.GraphicsDevice
         );
         _primaryItemBackground = null;

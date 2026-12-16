@@ -8,6 +8,16 @@ namespace OpenSolarMax.Game;
 public interface IFolders
 {
     /// <summary>
+    /// 用户数据目录
+    /// </summary>
+    IFileSystem UserData { get; }
+
+    /// <summary>
+    /// 用户配置目录
+    /// </summary>
+    IFileSystem UserConfig { get; }
+
+    /// <summary>
     /// 全局资产目录
     /// </summary>
     IFileSystem Content { get; }

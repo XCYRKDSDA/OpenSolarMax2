@@ -7,6 +7,8 @@ namespace OpenSolarMax.Game;
 
 public class Folders : IFolders
 {
+    private readonly IFileSystem _userDataFs;
+    private readonly IFileSystem _userConfigFs;
     private readonly AggregateFileSystem _contentFs;
     private readonly AggregateFileSystem _behaviorModsFs;
     private readonly AggregateFileSystem _contentModsFs;
@@ -14,6 +16,16 @@ public class Folders : IFolders
 
     public Folders(IEnvs envs, IPaths paths)
     {
+        var userDataPath = envs.UserDataDir is { Length: > 0 } userDataDir
+            ? new PhysicalFileSystem().ConvertPathFromInternal(userDataDir)
+            : paths.UserData;
+        _userDataFs = new PhysicalFileSystem().GetOrCreateSubFileSystem(userDataPath);
+
+        var userConfigPath = envs.UserConfigDir is { Length: > 0 } userConfigDir
+            ? new PhysicalFileSystem().ConvertPathFromInternal(userConfigDir)
+            : paths.UserConfig;
+        _userConfigFs = new PhysicalFileSystem().GetOrCreateSubFileSystem(userConfigPath);
+
         _contentFs = new AggregateFileSystem();
         // 程序当前路径
         _contentFs.AddFileSystem(new ResourceFileSystem(Assembly.GetExecutingAssembly()));
@@ -24,7 +36,7 @@ public class Folders : IFolders
         // _contentFs.AddFileSystem(
         //     new PhysicalFileSystem().GetOrCreateSubFileSystem(paths.SystemData / paths.Content));
         _contentFs.AddFileSystem(
-            new PhysicalFileSystem().GetOrCreateSubFileSystem(paths.UserData / paths.Content)
+            new PhysicalFileSystem().GetOrCreateSubFileSystem(userDataPath / paths.Content)
         );
 
         _behaviorModsFs = new AggregateFileSystem();
@@ -37,7 +49,7 @@ public class Folders : IFolders
         //     new PhysicalFileSystem().GetOrCreateSubFileSystem(paths.SystemData / paths.Mods / paths.Behaviors));
         _behaviorModsFs.AddFileSystem(
             new PhysicalFileSystem().GetOrCreateSubFileSystem(
-                paths.UserData / paths.Mods / paths.Behaviors
+                userDataPath / paths.Mods / paths.Behaviors
             )
         );
         foreach (var path in envs.CustomBehaviorModPaths)
@@ -56,7 +68,7 @@ public class Folders : IFolders
         );
         _contentModsFs.AddFileSystem(
             new PhysicalFileSystem().GetOrCreateSubFileSystem(
-                paths.UserData / paths.Mods / paths.ContentMods
+                userDataPath / paths.Mods / paths.ContentMods
             )
         );
 
@@ -70,7 +82,7 @@ public class Folders : IFolders
         //     new PhysicalFileSystem().GetOrCreateSubFileSystem(paths.SystemData / paths.Mods / paths.Levels));
         _levelModsFs.AddFileSystem(
             new PhysicalFileSystem().GetOrCreateSubFileSystem(
-                paths.UserData / paths.Mods / paths.Levels
+                userDataPath / paths.Mods / paths.Levels
             )
         );
         foreach (var path in envs.CustomLevelModPaths)
@@ -81,6 +93,10 @@ public class Folders : IFolders
             );
         }
     }
+
+    public IFileSystem UserData => _userDataFs;
+
+    public IFileSystem UserConfig => _userConfigFs;
 
     public IFileSystem Content => _contentFs;
 

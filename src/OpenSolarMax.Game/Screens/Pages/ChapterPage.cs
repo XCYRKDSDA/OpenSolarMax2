@@ -12,7 +12,8 @@ internal record ChapterPageContext(
     Lifetime<ModSession> ModHandle,
     List<(LevelInfo Info, Lifetime<LevelSession> Preview)> LevelPreviews,
     Texture2D Background,
-    SafeFmodEventDescription? ThemeMusic
+    SafeFmodEventDescription? ThemeMusic,
+    int InitializeIndex
 );
 
 internal class ChapterPage(ChapterPageContext ctx, IUiServices uiServices)
@@ -22,6 +23,7 @@ internal class ChapterPage(ChapterPageContext ctx, IUiServices uiServices)
             ctx.LevelPreviews,
             ctx.Background,
             ctx.ThemeMusic,
+            ctx.InitializeIndex,
             uiServices
         ),
         false,
