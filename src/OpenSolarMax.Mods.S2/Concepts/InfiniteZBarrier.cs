@@ -9,6 +9,7 @@ using OpenSolarMax.Ecs.Configuration;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Utils;
 using OpenSolarMax.Mods.S2.Components;
+using OpenSolarMax.Mods.S2.Utils;
 
 namespace OpenSolarMax.Mods.S2.Concepts;
 
@@ -27,9 +28,9 @@ public abstract class InfiniteZBarrierDefinition : IDefinition
 [Describe(ConceptNames.InfiniteZBarrier)]
 public class InfiniteZBarrierDescription : IDescription
 {
-    public required Vector2 Head { get; set; }
+    public required Vector2[] Points { get; set; }
 
-    public required Vector2 Tail { get; set; }
+    public bool Closed { get; set; }
 }
 
 [Apply(ConceptNames.InfiniteZBarrier)]
@@ -63,63 +64,65 @@ public class InfiniteZBarrierApplier(
 
     public void Apply(CommandBuffer commandBuffer, Entity entity, InfiniteZBarrierDescription desc)
     {
-        commandBuffer.Set(in entity, new InfiniteZBarrier() { Head = desc.Head, Tail = desc.Tail });
+        BarrierPathUtils.ValidateNodeSpacing(desc.Points, _barrierNodeTextureSize);
 
-        // 创建两头的节点实体
-        var node1 = factory.Make(
-            World.Worlds[entity.WorldId],
-            commandBuffer,
-            new DrawableDescription()
-            {
-                Transform = new AbsoluteTransformOptions()
-                {
-                    Translation = TransformProjection.To3D(desc.Head),
-                },
-                Texture = _barrierNodeTexture,
-                Size = _barrierNodeTextureSize,
-            }
-        );
-        var node2 = factory.Make(
-            World.Worlds[entity.WorldId],
-            commandBuffer,
-            new DrawableDescription()
-            {
-                Transform = new AbsoluteTransformOptions()
-                {
-                    Translation = TransformProjection.To3D(desc.Tail),
-                },
-                Texture = _barrierNodeTexture,
-                Size = _barrierNodeTextureSize,
-            }
+        commandBuffer.Set(
+            in entity,
+            new InfiniteZBarrier() { Points = desc.Points, Closed = desc.Closed }
         );
 
-        // 创建边实体
-        var vector = desc.Tail - desc.Head;
-        var dir = Vector2.Normalize(vector);
-        var edgeRot = TransformProjection.To3D(MathF.Atan2(vector.Y, vector.X));
-        var dist = vector.Length();
-        var edgeParts = new List<Entity>();
-        for (var d = _barrierEdgeSpace; d < dist; d += _barrierEdgeSpace)
+        var nodes = new List<Entity>(desc.Points.Length);
+        foreach (var point in desc.Points)
         {
-            var edgePart = factory.Make(
-                World.Worlds[entity.WorldId],
-                commandBuffer,
-                new DrawableDescription()
-                {
-                    Transform = new AbsoluteTransformOptions()
+            nodes.Add(
+                factory.Make(
+                    World.Worlds[entity.WorldId],
+                    commandBuffer,
+                    new DrawableDescription()
                     {
-                        Translation = TransformProjection.To3D(desc.Head + d * dir),
-                        Rotation = edgeRot,
-                    },
-                    Texture = _barrierEdgeTexture,
-                    Color = _barrierEdgeColor,
-                    Size = _barrierEdgeTextureSize,
-                    Blend = SpriteBlend.Additive,
-                }
+                        Transform = new AbsoluteTransformOptions()
+                        {
+                            Translation = TransformProjection.To3D(point),
+                        },
+                        Texture = _barrierNodeTexture,
+                        Size = _barrierNodeTextureSize,
+                    }
+                )
             );
-            edgeParts.Add(edgePart);
         }
 
-        commandBuffer.Set(in entity, new BarrierMembers(node1, node2, edgeParts.ToArray()));
+        var edgeParts = new List<Entity>();
+        var segmentCount = BarrierPathUtils.GetSegmentCount(desc.Points, desc.Closed);
+        for (var i = 0; i < segmentCount; i++)
+        {
+            var (head, tail) = BarrierPathUtils.GetSegment(desc.Points, i);
+            var vector = tail - head;
+            var dir = Vector2.Normalize(vector);
+            var edgeRot = TransformProjection.To3D(MathF.Atan2(vector.Y, vector.X));
+            var dist = vector.Length();
+            for (var d = _barrierEdgeSpace; d < dist; d += _barrierEdgeSpace)
+            {
+                edgeParts.Add(
+                    factory.Make(
+                        World.Worlds[entity.WorldId],
+                        commandBuffer,
+                        new DrawableDescription()
+                        {
+                            Transform = new AbsoluteTransformOptions()
+                            {
+                                Translation = TransformProjection.To3D(head + d * dir),
+                                Rotation = edgeRot,
+                            },
+                            Texture = _barrierEdgeTexture,
+                            Color = _barrierEdgeColor,
+                            Size = _barrierEdgeTextureSize,
+                            Blend = SpriteBlend.Additive,
+                        }
+                    )
+                );
+            }
+        }
+
+        commandBuffer.Set(in entity, new BarrierMembers(nodes.ToArray(), edgeParts.ToArray()));
     }
 }

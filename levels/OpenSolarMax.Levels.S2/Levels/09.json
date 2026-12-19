@@ -14,9 +14,6 @@
         { "$base": "planet30", "position": [ 360, 384 ] },
         { "$base": "planet30", "position": [ 664, 384 ] },
 
-        { "$base": "barrier", "head": [ 544, 352 ], "tail": [ 480, 352 ] },
-        { "$base": "barrier", "head": [ 544, 352 ], "tail": [ 544, 416 ] },
-        { "$base": "barrier", "head": [ 480, 416 ], "tail": [ 480, 352 ] },
-        { "$base": "barrier", "head": [ 480, 416 ], "tail": [ 544, 416 ] }
+        { "$base": "barrier", "points": [ [ 544, 352 ], [ 480, 352 ], [ 480, 416 ], [ 544, 416 ] ], "closed": true }
     ]
 }

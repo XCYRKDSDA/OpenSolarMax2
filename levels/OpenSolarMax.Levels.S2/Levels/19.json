@@ -8,10 +8,7 @@
     "entities": [
         { "$base": "tower", "position": [ 512, 384 ] },
 
-        { "$base": "barrier", "head": [ 448, 320 ], "tail": [ 576, 320 ] },
-        { "$base": "barrier", "head": [ 448, 320 ], "tail": [ 448, 448 ] },
-        { "$base": "barrier", "head": [ 576, 320 ], "tail": [ 576, 448 ] },
-        { "$base": "barrier", "head": [ 576, 448 ], "tail": [ 448, 448 ] },
+        { "$base": "barrier", "points": [ [ 448, 320 ], [ 576, 320 ], [ 576, 448 ], [ 448, 448 ] ], "closed": true },
 
         { "$base": "planet30", "position": [ 360, 384 ] },
         { "$base": "planet30", "position": [ 512, 232 ] },

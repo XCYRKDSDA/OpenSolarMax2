@@ -23,6 +23,6 @@
         { "$base": "planet30", "position": [ 584, 232 ] },
         { "$base": "planet30", "position": [ 584, 536 ] },
 
-        { "$base": "barrier", "head": [ 512, 328 ], "tail": [ 512, 440 ] }
+        { "$base": "barrier", "points": [ [ 512, 328 ], [ 512, 440 ] ] }
     ]
 }
