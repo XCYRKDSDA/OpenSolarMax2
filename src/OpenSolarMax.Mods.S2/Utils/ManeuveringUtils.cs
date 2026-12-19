@@ -24,16 +24,19 @@ public static class ManeuveringUtils
             foreach (var idx in chunk)
             {
                 ref readonly var barrier = ref barrierSpan[idx];
-                var head = barrier.Head;
-                var tail = barrier.Tail;
+                var segmentCount = BarrierPathUtils.GetSegmentCount(barrier.Points, barrier.Closed);
+                for (var i = 0; i < segmentCount; i++)
+                {
+                    var (head, tail) = BarrierPathUtils.GetSegment(barrier.Points, i);
 
-                var cross1 = CrossProduct(departure - head, destination - head);
-                var cross2 = CrossProduct(departure - tail, destination - tail);
-                var cross3 = CrossProduct(head - departure, tail - departure);
-                var cross4 = CrossProduct(head - destination, tail - destination);
+                    var cross1 = CrossProduct(departure - head, destination - head);
+                    var cross2 = CrossProduct(departure - tail, destination - tail);
+                    var cross3 = CrossProduct(head - departure, tail - departure);
+                    var cross4 = CrossProduct(head - destination, tail - destination);
 
-                if (cross1 * cross2 <= 0 && cross3 * cross4 <= 0)
-                    return true;
+                    if (cross1 * cross2 <= 0 && cross3 * cross4 <= 0)
+                        return true;
+                }
             }
         }
 

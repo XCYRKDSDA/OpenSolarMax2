@@ -11,13 +11,17 @@ namespace OpenSolarMax.Mods.S2.Declarations;
 [SchemaName("barrier")]
 public class BarrierDeclaration : IDeclaration<BarrierDeclaration>
 {
-    public Vector2? Head { get; set; }
+    public Vector2[]? Points { get; set; }
 
-    public Vector2? Tail { get; set; }
+    public bool? Closed { get; set; }
 
     public BarrierDeclaration Aggregate(BarrierDeclaration newCfg)
     {
-        return new BarrierDeclaration() { Head = newCfg.Head ?? Head, Tail = newCfg.Tail ?? Tail };
+        return new BarrierDeclaration()
+        {
+            Points = newCfg.Points ?? Points,
+            Closed = newCfg.Closed ?? Closed,
+        };
     }
 }
 
@@ -30,16 +34,14 @@ public class BarrierDeclarationTranslator
         IReadOnlyDictionary<string, Entity> otherEntities
     )
     {
-        if (declaration.Head is null || declaration.Tail is null)
-            throw new NullReferenceException();
+        if (declaration.Points is null || declaration.Points.Length < 2)
+            throw new ArgumentException("屏障路径至少需要两个点。", nameof(declaration));
 
-        var desc = new InfiniteZBarrierDescription()
+        return new InfiniteZBarrierDescription()
         {
-            Head = declaration.Head.Value,
-            Tail = declaration.Tail.Value,
+            Points = declaration.Points,
+            Closed = declaration.Closed ?? false,
         };
-
-        return desc;
     }
 }
 
@@ -52,15 +54,13 @@ public class BarrierPreviewDeclarationTranslator
         IReadOnlyDictionary<string, Entity> otherEntities
     )
     {
-        if (declaration.Head is null || declaration.Tail is null)
-            throw new NullReferenceException();
+        if (declaration.Points is null || declaration.Points.Length < 2)
+            throw new ArgumentException("屏障路径至少需要两个点。", nameof(declaration));
 
-        var desc = new BarrierPreviewDescription()
+        return new BarrierPreviewDescription()
         {
-            Head = declaration.Head.Value,
-            Tail = declaration.Tail.Value,
+            Points = declaration.Points,
+            Closed = declaration.Closed ?? false,
         };
-
-        return desc;
     }
 }

@@ -6,8 +6,7 @@
     "includes": [ ".common.json" ],
 
     "entities": [
-        { "$base": "barrier", "head": [ 512, 384 ], "tail": [ 512, 208 ] },
-        { "$base": "barrier", "head": [ 512, 384 ], "tail": [ 512, 560 ] },
+        { "$base": "barrier", "points": [ [ 512, 208 ], [ 512, 384 ], [ 512, 560 ] ] },
 
         { "$base": "warp", "position": [ 192, 384 ] },
         { "$base": "warp", "position": [ 832, 384 ] },
