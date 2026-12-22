@@ -9,12 +9,12 @@ namespace OpenSolarMax.Game.Modding.UI;
 public struct MouseDeviceState
 {
     /// <summary>
-    /// 鼠标状态。其坐标位于窗口坐标系，左上角为原点
+    /// 鼠标状态。其坐标位于逻辑客户区，左上角为原点
     /// </summary>
     public MouseState State;
 
     /// <summary>
-    /// 上一帧的鼠标状态
+    /// 上一帧的鼠标状态。其坐标位于逻辑客户区，左上角为原点
     /// </summary>
     public MouseState PreviousState;
 }

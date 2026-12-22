@@ -152,7 +152,7 @@ internal class LevelRestartTransitionScreen : AsyncTransitionScreenBase
         }
         else if (_stage == Stage.Wait && _nextScreenTask.IsCompleted)
         {
-            _ = _nextScreenTask.Result;
+            _ = TargetScreen;
             _stage = Stage.FadeIn;
             _duration = TimeSpan.Zero;
             var nextScreen = TargetScreen!;

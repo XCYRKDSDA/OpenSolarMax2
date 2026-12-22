@@ -397,6 +397,12 @@ internal class MenuLikeView
         }
     }
 
+    public override void OnWindowSizeChanged(ScreenDisplayState displayState)
+    {
+        base.OnWindowSizeChanged(displayState);
+        _desktop.UpdateLayout();
+    }
+
     public override void OnActivated()
     {
         base.OnActivated();

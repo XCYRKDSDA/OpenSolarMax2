@@ -30,12 +30,36 @@ internal class LevelPlayView
     private readonly InputPassthroughWidget _embeddingWorldView;
     private InputPassthroughWidget? _floatingWorldView;
 
-    private readonly RenderTarget2D _uiRenderTarget;
+    private RenderTarget2D _uiRenderTarget;
     private readonly SpriteBatch _uiSpriteBatch;
 
     private readonly PauseOverlay _pauseOverlay;
     private GameTime? _frozenRenderTime;
     private bool _wasEscapeDown;
+
+    private RenderTarget2D CreateUiRenderTarget(Point size)
+    {
+        return new RenderTarget2D(
+            UiServices.GraphicsDevice,
+            size.X,
+            size.Y,
+            false,
+            SurfaceFormat.Color,
+            DepthFormat.None,
+            0,
+            RenderTargetUsage.PreserveContents
+        );
+    }
+
+    private void ResizeUiRenderTarget(Point size)
+    {
+        if (_uiRenderTarget.Width == size.X && _uiRenderTarget.Height == size.Y)
+            return;
+
+        // 尺寸变化时释放旧目标，防止旧尺寸内容残留。
+        _uiRenderTarget.Dispose();
+        _uiRenderTarget = CreateUiRenderTarget(size);
+    }
 
     public LevelPlayView(LevelPlayViewModel viewModel, IUiServices uiServices)
         : base(viewModel, uiServices)
@@ -47,16 +71,8 @@ internal class LevelPlayView
             ControlMode = ScrollingBackgroundControlMode.Manual,
         };
 
-        var pp = uiServices.GraphicsDevice.PresentationParameters;
-        _uiRenderTarget = new RenderTarget2D(
-            uiServices.GraphicsDevice,
-            pp.BackBufferWidth,
-            pp.BackBufferHeight,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents
+        _uiRenderTarget = CreateUiRenderTarget(
+            UiServices.ScreenManager.DisplayState.DevicePixelSize
         );
         _uiSpriteBatch = new SpriteBatch(uiServices.GraphicsDevice, 1);
 
@@ -369,7 +385,22 @@ internal class LevelPlayView
 
     private void UpdateWorldInputState(bool discardEdges = false)
     {
-        var mouseState = Mouse.GetState();
+        var deviceMouseState = Mouse.GetState();
+
+        // 鼠标设备坐标先按缩放因子换算为窗口逻辑坐标；按键和滚轮状态原样保留。
+        var mousePosition = UiServices.ScreenManager.DisplayState.DeviceToLogical(
+            deviceMouseState.Position
+        );
+        var mouseState = new MouseState(
+            mousePosition.X,
+            mousePosition.Y,
+            deviceMouseState.ScrollWheelValue,
+            deviceMouseState.LeftButton,
+            deviceMouseState.MiddleButton,
+            deviceMouseState.RightButton,
+            deviceMouseState.XButton1,
+            deviceMouseState.XButton2
+        );
         ViewModel.World.Query(
             new QueryDescription().WithAll<MouseDeviceState>(),
             (ref MouseDeviceState deviceState) =>
@@ -441,6 +472,13 @@ internal class LevelPlayView
         base.OnWindowGotFocus();
         _desktop.RefreshInputSnapshot();
         _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
+    }
+
+    public override void OnWindowSizeChanged(ScreenDisplayState displayState)
+    {
+        base.OnWindowSizeChanged(displayState);
+        ResizeUiRenderTarget(displayState.DevicePixelSize);
+        _desktop.UpdateLayout();
     }
 
     public override void OnActivated()

@@ -131,7 +131,7 @@ internal class ChapterTransitionScreen(
         else if (_stage == Stage.Wait && nextScreenTask.IsCompleted)
         {
             // 处于等待阶段且下一个界面加载完成时, 进入第二阶段
-            _ = nextScreenTask.Result;
+            _ = NextScreen;
             _stage = Stage.Second;
             _duration = TimeSpan.Zero;
             NextScreen!.EnterConfigurationMode();

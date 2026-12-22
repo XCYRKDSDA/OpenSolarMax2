@@ -8,6 +8,7 @@ using Nine.Assets;
 using Nine.Screens;
 using OpenSolarMax.Game.Assets;
 using OpenSolarMax.Game.Audio;
+using OpenSolarMax.Game.Platform;
 using OpenSolarMax.Game.Screens;
 using OpenSolarMax.Game.Screens.Pages;
 using OpenSolarMax.Game.Screens.ViewModels;
@@ -25,6 +26,9 @@ public class SolarMax : XNAGame, IUiServices
 {
     private readonly GraphicsDeviceManager _graphics;
 
+    // TODO: 当前固定，尚未从平台读取有效缩放。应改为从系统读取当前显示器或窗口的有效缩放，并在 DPI 或显示器变化时更新。
+    private float _scaleFactor = 1f;
+
     private Envs _envs;
     private Paths _paths;
     private Folders _folders;
@@ -38,8 +42,6 @@ public class SolarMax : XNAGame, IUiServices
     private AudioBusControllers _audioBuses;
 
     private ScreenManager _globalScreenManager;
-    private RenderTarget2D _renderTarget;
-    private SpriteBatch _spriteBatch;
     private ShapeBatch _shapeBatch;
 
     private TaskScheduler _loadingTaskScheduler;
@@ -50,13 +52,17 @@ public class SolarMax : XNAGame, IUiServices
 
     public SolarMax()
     {
+        var initialScreenDisplayState = new ScreenDisplayState(1920, 1080, _scaleFactor);
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = 1920,
-            PreferredBackBufferHeight = 1080,
+            PreferredBackBufferWidth = initialScreenDisplayState.DevicePixelSize.X,
+            PreferredBackBufferHeight = initialScreenDisplayState.DevicePixelSize.Y,
             PreferMultiSampling = true,
         };
         _graphics.PreparingDeviceSettings += PreparingDeviceSettings;
+
+        // 允许用户拉伸窗口
+        Window.AllowUserResizing = true;
 
         IsMouseVisible = true;
 
@@ -91,9 +97,32 @@ public class SolarMax : XNAGame, IUiServices
 
     public ScreenManager ScreenManager => _globalScreenManager;
 
+    private ScreenDisplayState ReadScreenDisplayState()
+    {
+        var pp = GraphicsDevice.PresentationParameters;
+        return new ScreenDisplayState(pp.BackBufferWidth, pp.BackBufferHeight, _scaleFactor);
+    }
+
+    private void UpdateScreenDisplayState()
+    {
+        var currentState = _globalScreenManager.DisplayState;
+        var pp = GraphicsDevice.PresentationParameters;
+        if (
+            currentState.DevicePixelSize.X == pp.BackBufferWidth
+            && currentState.DevicePixelSize.Y == pp.BackBufferHeight
+            && currentState.ScaleFactor == _scaleFactor
+        )
+            return;
+
+        // 屏幕显示状态更新后通知屏幕体系，确保页面拿到最新尺寸。
+        _globalScreenManager.DisplayState = ReadScreenDisplayState();
+    }
+
     private void PreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
     {
-        e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 8;
+        var presentationParameters = e.GraphicsDeviceInformation.PresentationParameters;
+        presentationParameters.MultiSampleCount = 8;
+        presentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
     }
 
     protected override void Initialize()
@@ -113,18 +142,12 @@ public class SolarMax : XNAGame, IUiServices
         // 初始化模组管理器
         _gameSession = new GameSession(this);
 
-        // 创建渲染相关内容
-        _renderTarget = new RenderTarget2D(
-            GraphicsDevice,
-            GraphicsDevice.PresentationParameters.BackBufferWidth,
-            GraphicsDevice.PresentationParameters.BackBufferHeight,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents // 保留
-        );
-        _spriteBatch = new SpriteBatch(GraphicsDevice, 1);
+        // 初始化显示状态与渲染资源
+        var screenDisplayState = ReadScreenDisplayState();
+
+        // SDL 最小客户区直接限制窗口拖动，缩放过程由 SDL 管理窗口尺寸。
+        var minimumSize = DisplayMetrics.GetMinimumDevicePixelSize(screenDisplayState);
+        SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
         _shapeBatch = new ShapeBatch(GraphicsDevice);
 
         // 初始化全局 fmod 音频系统
@@ -159,6 +182,7 @@ public class SolarMax : XNAGame, IUiServices
 
         // 初始化全局界面管理器
         _globalScreenManager = new ScreenManager(new ScreenFactory(this), this);
+        _globalScreenManager.DisplayState = screenDisplayState;
         Components.Add(_globalScreenManager);
 
         base.Initialize();
@@ -191,21 +215,14 @@ public class SolarMax : XNAGame, IUiServices
 
     protected override void Update(GameTime gameTime)
     {
+        UpdateScreenDisplayState();
         _globalFmodSystem.update();
         base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.SetRenderTarget(_renderTarget);
-
         GraphicsDevice.Clear(Color.Black);
-
         base.Draw(gameTime);
-
-        GraphicsDevice.SetRenderTarget(null);
-        _spriteBatch.Begin();
-        _spriteBatch.Draw(_renderTarget, Vector2.Zero, Color.White);
-        _spriteBatch.End();
     }
 }
