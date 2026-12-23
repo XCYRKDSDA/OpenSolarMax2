@@ -1,9 +1,23 @@
+using Microsoft.Xna.Framework;
 using Myra.Graphics2D.UI;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.UI;
 
 internal static class DesktopExtensions
 {
+    /// <summary>
+    /// 把 Desktop 的布局空间设为 UI 设计尺寸，并按 UI 缩放绘制和换算输入坐标。
+    /// </summary>
+    public static void ApplyUiScale(this Desktop desktop, Point windowSize, float uiScale)
+    {
+        var designSize = DisplayMetrics.GetUiDesignSize(windowSize, uiScale);
+        desktop.BoundsFetcher = () => new Rectangle(0, 0, designSize.X, designSize.Y);
+        desktop.TransformOrigin = Vector2.Zero;
+        desktop.Scale = new Vector2(uiScale);
+        desktop.InvalidateLayout();
+    }
+
     /// <summary>
     /// 把 Desktop 的输入快照对齐到当前状态，不向任何控件派发事件。
     /// 界面被压入界面栈闲置期间，其 Desktop 不处理输入，空窗期积攒的滚轮累计量与按键边沿

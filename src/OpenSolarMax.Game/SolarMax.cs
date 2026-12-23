@@ -24,7 +24,12 @@ namespace OpenSolarMax.Game;
 
 public class SolarMax : XNAGame, IUiServices
 {
+    // 是否已调用 Initialize
+    private bool _initialized;
+
     private readonly GraphicsDeviceManager _graphics;
+
+    private float _uiScale = 1f;
 
     private Envs _envs;
     private Paths _paths;
@@ -111,6 +116,47 @@ public class SolarMax : XNAGame, IUiServices
         _globalScreenManager.WindowSize = ReadWindowSize();
     }
 
+    private void UpdateWindowMinimumSize()
+    {
+        var minimumSize = DisplayMetrics.GetMinimumWindowSize(_uiScale);
+        SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
+
+        var windowSize = ReadWindowSize();
+        if (windowSize.X >= minimumSize.X && windowSize.Y >= minimumSize.Y)
+            return;
+
+        _graphics.PreferredBackBufferWidth = Math.Max(windowSize.X, minimumSize.X);
+        _graphics.PreferredBackBufferHeight = Math.Max(windowSize.Y, minimumSize.Y);
+        _graphics.ApplyChanges();
+        UpdateWindowSize();
+    }
+
+    /// <summary>
+    /// 运行时 UI 缩放选项，默认 1.0。
+    /// </summary>
+    public float UiScale
+    {
+        get => _uiScale;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            if (_uiScale == value)
+                return;
+
+            // 在初始化之前只记录，不设置窗口，不触发回调
+            _uiScale = value;
+            if (!_initialized)
+                return;
+
+            UpdateWindowMinimumSize();
+
+            UiScaleChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public event EventHandler? UiScaleChanged;
+
     private void PreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
     {
         var presentationParameters = e.GraphicsDeviceInformation.PresentationParameters;
@@ -138,9 +184,6 @@ public class SolarMax : XNAGame, IUiServices
         // 初始化窗口尺寸与渲染资源
         var windowSize = ReadWindowSize();
 
-        // SDL 最小客户区直接限制窗口拖动，缩放过程由 SDL 管理窗口尺寸。
-        var minimumSize = DisplayMetrics.GetMinimumWindowSize(DisplayMetrics.UiScale);
-        SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
         _shapeBatch = new ShapeBatch(GraphicsDevice);
 
         // 初始化全局 fmod 音频系统
@@ -179,6 +222,10 @@ public class SolarMax : XNAGame, IUiServices
         Components.Add(_globalScreenManager);
 
         base.Initialize();
+        _initialized = true;
+
+        // SDL 最小客户区直接限制窗口拖动，缩放过程由 SDL 管理窗口尺寸。
+        UpdateWindowMinimumSize();
     }
 
     protected override void LoadContent()

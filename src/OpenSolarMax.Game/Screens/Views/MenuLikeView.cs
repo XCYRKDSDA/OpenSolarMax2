@@ -67,6 +67,7 @@ internal class MenuLikeView
         : base(viewModel, uiServices)
     {
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -400,6 +401,14 @@ internal class MenuLikeView
     public override void OnWindowSizeChanged(Point size)
     {
         base.OnWindowSizeChanged(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
         _desktop.UpdateLayout();
     }
 
@@ -449,7 +458,11 @@ internal class MenuLikeView
             // 绝对间距
             abs => abs.TextureAnchorPerPosition,
             // 相对间距
-            rel => (rel.Multiplier ?? _defaultMultiplier) * _scrollViewer.ItemSpacing
+            // 控件工作在 UI 坐标下，背景工作在物理像素空间，需要缩放
+            rel =>
+                (rel.Multiplier ?? _defaultMultiplier)
+                * _scrollViewer.ItemSpacing
+                * UiServices.UiScale
         );
 
     private float ResolveBackgroundTextureAnchor(BackgroundScrolling scrolling, float position) =>
@@ -572,7 +585,7 @@ internal class MenuLikeView
     GamePlayTransitionSourceState IVisualConfigurable<GamePlayTransitionSourceState>.GetDefaultVisualState()
     {
         var sourcePreviewLocation = new Rectangle(
-            _primaryPreview.ToGlobal(Point.Zero),
+            _desktop.ToLocal(_primaryPreview.ToGlobal(Point.Zero)),
             _primaryPreview.ActualBounds.Size
         );
         return new GamePlayTransitionSourceState(

@@ -77,6 +77,7 @@ internal class LevelPlayView
         #region 初始化 UI
 
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -462,6 +463,16 @@ internal class LevelPlayView
     {
         base.OnWindowSizeChanged(size);
         ResizeUiRenderTarget(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        var size = UiServices.ScreenManager.WindowSize;
+        ResizeUiRenderTarget(size);
+        _desktop.ApplyUiScale(size, uiScale);
         _desktop.UpdateLayout();
     }
 
@@ -522,9 +533,11 @@ internal class LevelPlayView
         // 再画世界
         _desktop.UpdateLayout(); // 强行排版一次
         var worldView = _floatingWorldView ?? _embeddingWorldView; // 优先选用悬浮的世界视图控件以应用动画
-        var viewport = new Viewport(
-            new Rectangle(worldView.ToGlobal(Point.Zero), worldView.ActualBounds.Size)
+        var worldOrigin = worldView.ToGlobal(Point.Zero);
+        var worldEnd = worldView.ToGlobal(
+            new Point(worldView.ActualBounds.Width, worldView.ActualBounds.Height)
         );
+        var viewport = new Viewport(new Rectangle(worldOrigin, worldEnd - worldOrigin));
         ViewModel.World.Query(
             new QueryDescription().WithAll<Viewport, RenderSettings>(),
             (ref Viewport viewport2, ref RenderSettings renderSettings) =>
@@ -600,7 +613,7 @@ internal class LevelPlayView
 
         // 以嵌入视图的区域为基准，计算居中缩放后的世界渲染区域
         var worldBounds = new Rectangle(
-            _embeddingWorldView.ToGlobal(Point.Zero),
+            _desktop.ToLocal(_embeddingWorldView.ToGlobal(Point.Zero)),
             _embeddingWorldView.ActualBounds.Size
         );
         var scaledWidth = (int)MathF.Round(worldBounds.Width * state.WorldScaling);
@@ -640,7 +653,7 @@ internal class LevelPlayView
     GamePlayTransitionTargetState IVisualConfigurable<GamePlayTransitionTargetState>.GetDefaultVisualState()
     {
         var targetPreviewLocation = new Rectangle(
-            _embeddingWorldView.ToGlobal(Point.Zero),
+            _desktop.ToLocal(_embeddingWorldView.ToGlobal(Point.Zero)),
             _embeddingWorldView.ActualBounds.Size
         );
         var currentSpeed = _speedButtonsMap.First(b => b.Key.IsToggled).Value;

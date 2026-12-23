@@ -62,6 +62,7 @@ internal class InitializationView : ViewBase<InitializationViewModel>
         panel.Widgets.Add(stack);
 
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _desktop.Root = panel;
 
         // 监听属性
@@ -86,6 +87,14 @@ internal class InitializationView : ViewBase<InitializationViewModel>
     public override void OnWindowSizeChanged(Point size)
     {
         base.OnWindowSizeChanged(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
         _desktop.UpdateLayout();
     }
 

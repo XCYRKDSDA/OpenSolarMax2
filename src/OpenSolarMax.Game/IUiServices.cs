@@ -29,4 +29,12 @@ public interface IUiServices : IGameServices
     /// 串行式后台加载调度器
     /// </summary>
     TaskScheduler BackgroundScheduler { get; }
+
+    /// <summary>
+    /// 运行时 UI 缩放选项
+    /// </summary>
+    float UiScale { get; }
+
+    // TODO: 上述 UI 缩放属性和本事件后续应当由统一的配置管理器提供
+    event EventHandler? UiScaleChanged;
 }

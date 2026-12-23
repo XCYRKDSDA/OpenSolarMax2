@@ -10,9 +10,6 @@ public static class DisplayMetrics
     public const int MinimumUiDesignWidth = 960;
     public const int MinimumUiDesignHeight = 540;
 
-    // TODO: UI 缩放暂为源码常量，后续由 Settings 服务管理。
-    public const float UiScale = 1f;
-
     /// <summary>
     /// 计算最小窗口客户区：最小 UI 设计尺寸按 UI 缩放换算并向上取整。
     /// </summary>
@@ -23,10 +20,10 @@ public static class DisplayMetrics
         );
 
     /// <summary>
-    /// UI 设计尺寸 = 设备像素客户区 / UI 缩放。
+    /// UI 设计尺寸 = 设备像素客户区 / UI 缩放，向上取整以覆盖整个窗口。
     /// </summary>
-    public static Vector2 GetUiDesignSize(Point windowSize, float uiScale) =>
-        windowSize.ToVector2() / uiScale;
+    public static Point GetUiDesignSize(Point windowSize, float uiScale) =>
+        new((int)MathF.Ceiling(windowSize.X / uiScale), (int)MathF.Ceiling(windowSize.Y / uiScale));
 
     /// <summary>
     /// UI 绘制倍率 = UI 缩放。
