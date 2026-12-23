@@ -25,7 +25,7 @@ internal abstract class ViewBase<T>(T viewModel, IUiServices uiServices) : IScre
 
     public virtual void OnWindowGotFocus() { }
 
-    public virtual void OnWindowSizeChanged(ScreenDisplayState displayState) { }
+    public virtual void OnWindowSizeChanged(Point size) { }
 
     public virtual void Update(GameTime gameTime)
     {

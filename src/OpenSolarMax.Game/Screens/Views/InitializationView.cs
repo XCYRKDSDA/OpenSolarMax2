@@ -83,9 +83,9 @@ internal class InitializationView : ViewBase<InitializationViewModel>
         ViewModel.StartLoadingCommand.Execute(null);
     }
 
-    public override void OnWindowSizeChanged(ScreenDisplayState displayState)
+    public override void OnWindowSizeChanged(Point size)
     {
-        base.OnWindowSizeChanged(displayState);
+        base.OnWindowSizeChanged(size);
         _desktop.UpdateLayout();
     }
 

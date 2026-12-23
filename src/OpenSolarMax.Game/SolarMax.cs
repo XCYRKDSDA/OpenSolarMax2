@@ -26,9 +26,6 @@ public class SolarMax : XNAGame, IUiServices
 {
     private readonly GraphicsDeviceManager _graphics;
 
-    // TODO: 当前固定，尚未从平台读取有效缩放。应改为从系统读取当前显示器或窗口的有效缩放，并在 DPI 或显示器变化时更新。
-    private float _scaleFactor = 1f;
-
     private Envs _envs;
     private Paths _paths;
     private Folders _folders;
@@ -52,11 +49,11 @@ public class SolarMax : XNAGame, IUiServices
 
     public SolarMax()
     {
-        var initialScreenDisplayState = new ScreenDisplayState(1920, 1080, _scaleFactor);
+        var initialWindowSize = new Point(1920, 1080);
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = initialScreenDisplayState.DevicePixelSize.X,
-            PreferredBackBufferHeight = initialScreenDisplayState.DevicePixelSize.Y,
+            PreferredBackBufferWidth = initialWindowSize.X,
+            PreferredBackBufferHeight = initialWindowSize.Y,
             PreferMultiSampling = true,
         };
         _graphics.PreparingDeviceSettings += PreparingDeviceSettings;
@@ -97,25 +94,21 @@ public class SolarMax : XNAGame, IUiServices
 
     public ScreenManager ScreenManager => _globalScreenManager;
 
-    private ScreenDisplayState ReadScreenDisplayState()
+    private Point ReadWindowSize()
     {
         var pp = GraphicsDevice.PresentationParameters;
-        return new ScreenDisplayState(pp.BackBufferWidth, pp.BackBufferHeight, _scaleFactor);
+        return new Point(pp.BackBufferWidth, pp.BackBufferHeight);
     }
 
-    private void UpdateScreenDisplayState()
+    private void UpdateWindowSize()
     {
-        var currentState = _globalScreenManager.DisplayState;
+        var currentSize = _globalScreenManager.WindowSize;
         var pp = GraphicsDevice.PresentationParameters;
-        if (
-            currentState.DevicePixelSize.X == pp.BackBufferWidth
-            && currentState.DevicePixelSize.Y == pp.BackBufferHeight
-            && currentState.ScaleFactor == _scaleFactor
-        )
+        if (currentSize.X == pp.BackBufferWidth && currentSize.Y == pp.BackBufferHeight)
             return;
 
-        // 屏幕显示状态更新后通知屏幕体系，确保页面拿到最新尺寸。
-        _globalScreenManager.DisplayState = ReadScreenDisplayState();
+        // 窗口尺寸更新后通知屏幕体系，确保页面拿到最新尺寸。
+        _globalScreenManager.WindowSize = ReadWindowSize();
     }
 
     private void PreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
@@ -142,11 +135,11 @@ public class SolarMax : XNAGame, IUiServices
         // 初始化模组管理器
         _gameSession = new GameSession(this);
 
-        // 初始化显示状态与渲染资源
-        var screenDisplayState = ReadScreenDisplayState();
+        // 初始化窗口尺寸与渲染资源
+        var windowSize = ReadWindowSize();
 
         // SDL 最小客户区直接限制窗口拖动，缩放过程由 SDL 管理窗口尺寸。
-        var minimumSize = DisplayMetrics.GetMinimumDevicePixelSize(screenDisplayState);
+        var minimumSize = DisplayMetrics.GetMinimumWindowSize(DisplayMetrics.UiScale);
         SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
         _shapeBatch = new ShapeBatch(GraphicsDevice);
 
@@ -182,7 +175,7 @@ public class SolarMax : XNAGame, IUiServices
 
         // 初始化全局界面管理器
         _globalScreenManager = new ScreenManager(new ScreenFactory(this), this);
-        _globalScreenManager.DisplayState = screenDisplayState;
+        _globalScreenManager.WindowSize = windowSize;
         Components.Add(_globalScreenManager);
 
         base.Initialize();
@@ -215,7 +208,7 @@ public class SolarMax : XNAGame, IUiServices
 
     protected override void Update(GameTime gameTime)
     {
-        UpdateScreenDisplayState();
+        UpdateWindowSize();
         _globalFmodSystem.update();
         base.Update(gameTime);
     }

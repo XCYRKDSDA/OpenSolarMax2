@@ -71,9 +71,7 @@ internal class LevelPlayView
             ControlMode = ScrollingBackgroundControlMode.Manual,
         };
 
-        _uiRenderTarget = CreateUiRenderTarget(
-            UiServices.ScreenManager.DisplayState.DevicePixelSize
-        );
+        _uiRenderTarget = CreateUiRenderTarget(UiServices.ScreenManager.WindowSize);
         _uiSpriteBatch = new SpriteBatch(uiServices.GraphicsDevice, 1);
 
         #region 初始化 UI
@@ -385,22 +383,8 @@ internal class LevelPlayView
 
     private void UpdateWorldInputState(bool discardEdges = false)
     {
-        var deviceMouseState = Mouse.GetState();
-
-        // 鼠标设备坐标先按缩放因子换算为窗口逻辑坐标；按键和滚轮状态原样保留。
-        var mousePosition = UiServices.ScreenManager.DisplayState.DeviceToLogical(
-            deviceMouseState.Position
-        );
-        var mouseState = new MouseState(
-            mousePosition.X,
-            mousePosition.Y,
-            deviceMouseState.ScrollWheelValue,
-            deviceMouseState.LeftButton,
-            deviceMouseState.MiddleButton,
-            deviceMouseState.RightButton,
-            deviceMouseState.XButton1,
-            deviceMouseState.XButton2
-        );
+        // 视图投影使用设备像素客户区坐标，鼠标状态保持同一坐标空间。
+        var mouseState = Mouse.GetState();
         ViewModel.World.Query(
             new QueryDescription().WithAll<MouseDeviceState>(),
             (ref MouseDeviceState deviceState) =>
@@ -474,10 +458,10 @@ internal class LevelPlayView
         _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
     }
 
-    public override void OnWindowSizeChanged(ScreenDisplayState displayState)
+    public override void OnWindowSizeChanged(Point size)
     {
-        base.OnWindowSizeChanged(displayState);
-        ResizeUiRenderTarget(displayState.DevicePixelSize);
+        base.OnWindowSizeChanged(size);
+        ResizeUiRenderTarget(size);
         _desktop.UpdateLayout();
     }
 
