@@ -16,7 +16,7 @@ internal class WorldRenderer(World world, AggregateSystem renderer, GraphicsDevi
     public void Draw(RenderContext context, Rectangle dest, Color color, float fadeIn)
     {
         // 预览区域经控件变换后的屏幕位置
-        var rect = context.Transform.Apply(dest);
+        var rect = context.Transform.ApplyRounded(dest);
 
         // 整体不透明度: 控件颜色 × 上下文不透明度 × 淡入进度
         var opacity = color.A / 255f * context.Opacity * fadeIn;

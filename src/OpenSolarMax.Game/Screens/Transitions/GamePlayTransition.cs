@@ -71,32 +71,24 @@ internal class GamePlayTransitionScreen(
         Debug.Assert(targetDefaultState is not null);
 
         var ratio = EaseInOut(Progress);
-
-        var location = Vector2
-            .Lerp(
-                sourceDefaultState.WorldPreviewRegion.Location.ToVector2(),
-                targetDefaultState.WorldRenderRegion.Location.ToVector2(),
-                ratio
-            )
-            .ToPoint();
-        var size = Vector2
-            .Lerp(
-                sourceDefaultState.WorldPreviewRegion.Size.ToVector2(),
-                targetDefaultState.WorldRenderRegion.Size.ToVector2(),
-                ratio
-            )
-            .ToPoint();
+        var sourceRegion = sourceDefaultState.WorldPreviewRegion;
+        var targetRegion = targetDefaultState.WorldRenderRegion;
+        var left = MathF.Round(MathHelper.Lerp(sourceRegion.Left, targetRegion.Left, ratio));
+        var top = MathF.Round(MathHelper.Lerp(sourceRegion.Top, targetRegion.Top, ratio));
+        var right = MathF.Round(MathHelper.Lerp(sourceRegion.Right, targetRegion.Right, ratio));
+        var bottom = MathF.Round(MathHelper.Lerp(sourceRegion.Bottom, targetRegion.Bottom, ratio));
+        var region = new Rectangle((int)left, (int)top, (int)(right - left), (int)(bottom - top));
 
         var simulateSpeed = MathHelper.Lerp(0, targetDefaultState.WorldSpeed, ratio);
 
         return (
             new GamePlayTransitionSourceState(
-                new Rectangle(location, size),
+                region,
                 sourceDefaultState.BackgroundTextureAnchor,
                 sourceDefaultState.BackgroundAnchorInViewport
             ),
             new GamePlayTransitionTargetState(
-                new Rectangle(location, size),
+                region,
                 simulateSpeed,
                 sourceDefaultState.BackgroundTextureAnchor,
                 sourceDefaultState.BackgroundAnchorInViewport

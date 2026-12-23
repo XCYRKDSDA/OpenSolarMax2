@@ -584,10 +584,7 @@ internal class MenuLikeView
 
     GamePlayTransitionSourceState IVisualConfigurable<GamePlayTransitionSourceState>.GetDefaultVisualState()
     {
-        var sourcePreviewLocation = new Rectangle(
-            _desktop.ToLocal(_primaryPreview.ToGlobal(Point.Zero)),
-            _primaryPreview.ActualBounds.Size
-        );
+        var sourcePreviewLocation = _primaryPreview.GetRoundedActualBoundsInDesktop();
         return new GamePlayTransitionSourceState(
             sourcePreviewLocation,
             _pageBackground.TextureAnchor,

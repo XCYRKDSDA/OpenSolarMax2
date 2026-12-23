@@ -533,11 +533,7 @@ internal class LevelPlayView
         // 再画世界
         _desktop.UpdateLayout(); // 强行排版一次
         var worldView = _floatingWorldView ?? _embeddingWorldView; // 优先选用悬浮的世界视图控件以应用动画
-        var worldOrigin = worldView.ToGlobal(Point.Zero);
-        var worldEnd = worldView.ToGlobal(
-            new Point(worldView.ActualBounds.Width, worldView.ActualBounds.Height)
-        );
-        var viewport = new Viewport(new Rectangle(worldOrigin, worldEnd - worldOrigin));
+        var viewport = new Viewport(worldView.GetRoundedActualBoundsInDevice());
         ViewModel.World.Query(
             new QueryDescription().WithAll<Viewport, RenderSettings>(),
             (ref Viewport viewport2, ref RenderSettings renderSettings) =>
@@ -612,10 +608,7 @@ internal class LevelPlayView
         _floatingWorldView!.Opacity = state.Opacity;
 
         // 以嵌入视图的区域为基准，计算居中缩放后的世界渲染区域
-        var worldBounds = new Rectangle(
-            _desktop.ToLocal(_embeddingWorldView.ToGlobal(Point.Zero)),
-            _embeddingWorldView.ActualBounds.Size
-        );
+        var worldBounds = _embeddingWorldView.GetRoundedActualBoundsInDesktop();
         var scaledWidth = (int)MathF.Round(worldBounds.Width * state.WorldScaling);
         var scaledHeight = (int)MathF.Round(worldBounds.Height * state.WorldScaling);
         _floatingWorldView!.Left = worldBounds.X + (worldBounds.Width - scaledWidth) / 2;
@@ -652,10 +645,7 @@ internal class LevelPlayView
 
     GamePlayTransitionTargetState IVisualConfigurable<GamePlayTransitionTargetState>.GetDefaultVisualState()
     {
-        var targetPreviewLocation = new Rectangle(
-            _desktop.ToLocal(_embeddingWorldView.ToGlobal(Point.Zero)),
-            _embeddingWorldView.ActualBounds.Size
-        );
+        var targetPreviewLocation = _embeddingWorldView.GetRoundedActualBoundsInDesktop();
         var currentSpeed = _speedButtonsMap.First(b => b.Key.IsToggled).Value;
         return new GamePlayTransitionTargetState(
             targetPreviewLocation,
