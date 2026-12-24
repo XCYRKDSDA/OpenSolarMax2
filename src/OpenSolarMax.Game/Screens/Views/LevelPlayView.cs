@@ -470,9 +470,7 @@ internal class LevelPlayView
     protected override void OnUiScaleChanged(float uiScale)
     {
         base.OnUiScaleChanged(uiScale);
-        var size = UiServices.ScreenManager.WindowSize;
-        ResizeUiRenderTarget(size);
-        _desktop.ApplyUiScale(size, uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
         _desktop.UpdateLayout();
     }
 

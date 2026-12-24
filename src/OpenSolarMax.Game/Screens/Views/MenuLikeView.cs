@@ -15,6 +15,7 @@ using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.UI;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.Screens.Views;
 
@@ -458,11 +459,14 @@ internal class MenuLikeView
             // 绝对间距
             abs => abs.TextureAnchorPerPosition,
             // 相对间距
-            // 控件工作在 UI 坐标下，背景工作在物理像素空间，需要缩放
+            // 控件工作在 UI 坐标下，背景工作在物理像素空间，需要按绘制倍率缩放
             rel =>
                 (rel.Multiplier ?? _defaultMultiplier)
                 * _scrollViewer.ItemSpacing
-                * UiServices.UiScale
+                * DisplayMetrics.GetDrawScale(
+                    UiServices.ScreenManager.WindowSize,
+                    UiServices.UiScale
+                )
         );
 
     private float ResolveBackgroundTextureAnchor(BackgroundScrolling scrolling, float position) =>

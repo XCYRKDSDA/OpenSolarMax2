@@ -50,14 +50,15 @@ internal static class DesktopExtensions
     }
 
     /// <summary>
-    /// 把 Desktop 的布局空间设为 UI 设计尺寸，并按 UI 缩放绘制和换算输入坐标。
+    /// 把 Desktop 的布局空间设为 UI 设计尺寸，并按 UI 绘制倍率绘制和换算输入坐标。
     /// </summary>
     public static void ApplyUiScale(this Desktop desktop, Point windowSize, float uiScale)
     {
         var designSize = DisplayMetrics.GetUiDesignSize(windowSize, uiScale);
+        var drawScale = DisplayMetrics.GetDrawScale(windowSize, uiScale);
         desktop.BoundsFetcher = () => new Rectangle(0, 0, designSize.X, designSize.Y);
         desktop.TransformOrigin = Vector2.Zero;
-        desktop.Scale = new Vector2(uiScale);
+        desktop.Scale = new Vector2(drawScale);
         desktop.InvalidateLayout();
     }
 

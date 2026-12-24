@@ -118,7 +118,7 @@ public class SolarMax : XNAGame, IUiServices
 
     private void UpdateWindowMinimumSize()
     {
-        var minimumSize = DisplayMetrics.GetMinimumWindowSize(_uiScale);
+        var minimumSize = DisplayMetrics.GetMinimumWindowSize();
         SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
 
         var windowSize = ReadWindowSize();
@@ -144,12 +144,10 @@ public class SolarMax : XNAGame, IUiServices
             if (_uiScale == value)
                 return;
 
-            // 在初始化之前只记录，不设置窗口，不触发回调
+            // 在初始化之前只记录，不触发回调
             _uiScale = value;
             if (!_initialized)
                 return;
-
-            UpdateWindowMinimumSize();
 
             UiScaleChanged?.Invoke(this, EventArgs.Empty);
         }
