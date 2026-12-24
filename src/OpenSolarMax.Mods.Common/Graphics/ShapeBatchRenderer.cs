@@ -293,8 +293,9 @@ internal static class ShapeBatchRenderer
         var position = Vector2.Transform(text.Position, localToScreen);
         var fontSize = text.FontSize * shapeScale;
         var size = text.Font.MeasureString(text.Content, fontSize);
-        var axis = Vector2.TransformNormal(Vector2.UnitX, localToScreen);
-        var rotation = MathF.Atan2(axis.Y, axis.X);
+        var axisX = Vector2.TransformNormal(Vector2.UnitX, localToScreen);
+        var axisY = Vector2.TransformNormal(Vector2.UnitY, localToScreen);
+        var rotation = MathF.Atan2(axisX.Y, axisX.X);
         var anchor = text.Alignment switch
         {
             Shape.TextAlignment.LeftTop => new Vector2(0, 0),
@@ -310,7 +311,11 @@ internal static class ShapeBatchRenderer
         };
 
         var origin = size * anchor;
-        var shadowOffset = Vector2.TransformNormal(text.ShadowOffset, localToScreen);
+        var shadowOffset =
+            (
+                text.ShadowOffset.X * Vector2.Normalize(axisX)
+                + text.ShadowOffset.Y * Vector2.Normalize(axisY)
+            ) * shapeScale;
 
         if (shadow is { } shadowFill)
             batch.DrawString(

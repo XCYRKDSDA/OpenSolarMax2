@@ -9,6 +9,7 @@ using OpenSolarMax.Ecs;
 using OpenSolarMax.Ecs.Configuration;
 using OpenSolarMax.Ecs.Systems;
 using OpenSolarMax.Game.Modding;
+using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Mods.Common.Components;
 using OpenSolarMax.Mods.Common.Systems;
 using OpenSolarMax.Mods.S2.Components;
@@ -23,6 +24,7 @@ namespace OpenSolarMax.Mods.S2.Systems;
 [ReadCurr(typeof(AbsoluteTransform))]
 [ReadCurr(typeof(ReferenceSize))]
 [ReadCurr(typeof(Projection))]
+[ReadCurr(typeof(RenderSettings))]
 [ReadCurr(typeof(ManeuveringLineReachability))]
 [ReadCurr(typeof(PlanetSelectionRing.AsRing))]
 [ReadCurr(typeof(PlanetSelectionRing.AsPlanet))]
@@ -176,9 +178,11 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
 
         ref readonly var projection = ref view.Get<Projection>();
 
+        // 线段端点偏移与选择圈描边偏移按同一 UI 绘制倍率缩放，保证衔接。
+        var lineOffset = _lineOffset * view.Get<RenderSettings>().UiDrawScale;
         var startRadius =
             CalculateRingRadius(source.Planet, projection.WorldToScreenHorizontalScale)
-            + _lineOffset;
+            + lineOffset;
 
         // 计算目标位置和目标选择圈尺寸
         ref readonly var targetPose = ref target.Target.Get<AbsoluteTransform>();
@@ -188,7 +192,7 @@ public sealed partial class CalculateSelectionRingsAndManeuveringLinesAppearance
         // 目标可能是天体，也可能是视图的光标；通过参考尺寸组件决定线段终点与圈边缘的距离
         var endRadius = target.Target.Has<ReferenceSize>()
             ? CalculateRingRadius(target.Target, projection.WorldToScreenHorizontalScale)
-                + _lineOffset
+                + lineOffset
             : 0f;
 
         // 根据可达性设置颜色

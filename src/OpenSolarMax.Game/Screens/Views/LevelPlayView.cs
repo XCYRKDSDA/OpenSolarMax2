@@ -13,6 +13,7 @@ using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.UI;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.Screens.Views;
 
@@ -532,12 +533,17 @@ internal class LevelPlayView
         _desktop.UpdateLayout(); // 强行排版一次
         var worldView = _floatingWorldView ?? _embeddingWorldView; // 优先选用悬浮的世界视图控件以应用动画
         var viewport = new Viewport(worldView.GetRoundedActualBoundsInDevice());
+        var uiDrawScale = DisplayMetrics.GetDrawScale(
+            UiServices.ScreenManager.WindowSize,
+            UiServices.UiScale
+        );
         ViewModel.World.Query(
             new QueryDescription().WithAll<Viewport, RenderSettings>(),
             (ref Viewport viewport2, ref RenderSettings renderSettings) =>
             {
                 viewport2 = viewport;
                 renderSettings.Opacity = worldView.Opacity;
+                renderSettings.UiDrawScale = uiDrawScale;
             }
         );
         var renderTime = gameTime;

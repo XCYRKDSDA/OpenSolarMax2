@@ -16,4 +16,9 @@ public struct RenderSettings()
     /// 是否启用裁剪测试, 把绘制限制在设备裁剪矩形内
     /// </summary>
     public bool ScissorTestEnable = false;
+
+    /// <summary>
+    /// 屏幕空间实体描边、字号等标量样式尺寸的倍率
+    /// </summary>
+    public float UiDrawScale = 1;
 }

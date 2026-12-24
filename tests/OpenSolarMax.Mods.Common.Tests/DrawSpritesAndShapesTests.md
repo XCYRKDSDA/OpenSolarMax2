@@ -10,7 +10,7 @@ DrawSpritesAndShapesSystem 把世界中的精灵与形状实体绘制到相机�
 - 精灵只绘制 Bounds 选取的纹理子区域。
 - 世界空间形状的几何位置、半径、尺寸、描边粗细、字号、虚线长度和阴影偏移采用世界单位。
 - 世界空间形状的几何位置与尺寸由实体位姿和 `Projection.WorldToScreen` 决定，非均匀投影分别缩放各轴。
-- 描边粗细、字号和虚线长度按 `Projection.WorldToScreenHorizontalScale` 换算；阴影偏移作为二维向量，由 `Projection.WorldToScreen` 变换。
+- 描边粗细、字号、虚线长度和阴影偏移按 `Projection.WorldToScreenHorizontalScale` 换算。
 - 形状局部坐标统一参与实体位姿变换，旋转按精灵的 Billboard 投影方式变换到二维平面。
 - 形状颜色跟随 `Fill`、`Border`、`Alpha` 与 `Opacity`。
 - 文本方向与实体一起旋转，文字绕自身的对齐点转动。

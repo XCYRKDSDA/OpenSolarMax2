@@ -11,6 +11,8 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 - 绘制参与者是同时具备 Shape 与 ScreenTransform 组件的实体。
 - 绘制由相机实体驱动，屏幕坐标到渲染目标的映射由该相机的 ScreenToNdc 决定。
 - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，Scale 同时缩放几何尺寸、描边厚度、字号、虚线长度与阴影偏移。屏幕坐标到 NDC 的映射由 `Projection.ScreenToNdc` 完成；Shape 的几何与尺寸参数、`ScreenTransform.Position` 使用屏幕像素。
+- `RenderSettings.UiDrawScale` 缩放描边厚度、描边偏移、虚线长度与间隔、字号与文字阴影偏移。
+- 屏幕空间形状的样式倍率为 `Shape.Scale` 与 `RenderSettings.UiDrawScale` 的乘积。位置、几何尺寸与文本对齐位置由 `Shape.Scale` 和屏幕位姿计算。
 - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 - `ScreenTransform.Rotation` 通过同一个局部到屏幕矩阵同时旋转文本 `Position` 与文字方向；`ScreenTransform.Position` 只负责平移。文本 `Position` 与对齐点都在 Shape 局部坐标系中。
 - 文本阴影是文本的副本，阴影偏移与文本同在 Shape 局部坐标系，随文本一起旋转和缩放。
@@ -20,7 +22,7 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 
 ## 测试方法
 
-渲染目标为 64×64，背景色 (32, 32, 32)。测试相机默认具备 Projection 与 RenderSettings，RenderSettings.Opacity 为 1。相机使用真实游戏的屏幕约定：原点在左上、Y 向下、屏幕坐标与像素一比一，正交范围 0 到 64。该方向与批处理默认的剔除状态配套，形状得以保留。
+渲染目标为 64×64，背景色 (32, 32, 32)。测试相机默认具备 Projection 与 RenderSettings，RenderSettings.Opacity 为 1，RenderSettings.UiDrawScale 为 1。相机使用真实游戏的屏幕约定：原点在左上、Y 向下、屏幕坐标与像素一比一，正交范围 0 到 64。该方向与批处理默认的剔除状态配套，形状得以保留。
 
 形状与文本等画面结果使用黄金参考图整幅比对，以锁定完整轮廓。参考图以 OSM_UPDATE_GOLDEN=1 生成并经人工审核，运行于 Mesa llvmpipe 软件渲染以保证逐像素可复现。
 
@@ -35,6 +37,12 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 | 按屏幕坐标与局部偏移放置形状 | 原点 (40, 24)，圆心在 Shape 局部坐标中的偏移为 (8, 0)，半径 6，白色填充 | 圆心落在屏幕 (48, 24) | ![](TestData/DrawScreenShapesTests/按屏幕坐标与局部偏移放置形状.png) |
 | 围绕原点旋转形状 | 原点 (32, 32)，旋转 π/4，椭圆中心在 Shape 局部坐标中的偏移为 (12, 0)，半径 8 与 3，白色填充 | 椭圆中心移动到原点右下方，长轴朝右下方倾斜 45° | ![](TestData/DrawScreenShapesTests/围绕原点旋转形状.png) |
 | 按缩放调整几何与描边尺寸 | 原点 (32, 32)，半径 8，透明填充，白色描边厚 4，居中对齐，缩放 2 | 居中白环，外半径 20、内半径 12 | ![](TestData/DrawScreenShapesTests/按缩放调整几何与描边尺寸.png) |
+| 按 UI 绘制倍率缩放圆环描边与描边偏移 | 原点 (32, 32)，几何半径 16，透明填充，白色描边厚 2、偏移 -2、向内对齐，UI 绘制倍率 2 | 白色圆环外半径 12、内半径 8，几何半径 16 与圆心位置保持不变 | ![](TestData/DrawScreenShapesTests/按%20UI%20绘制倍率缩放圆环描边与描边偏移.png) |
+| 按 UI 绘制倍率缩放选框描边 | 原点 (32, 32)，16×16 矩形居中摆放，透明填充，白色描边厚 2，默认居中对齐，UI 绘制倍率 2 | 矩形几何尺寸保持 16×16，白色描边厚度变为 4，轮廓外沿 20×20 | ![](TestData/DrawScreenShapesTests/按%20UI%20绘制倍率缩放选框描边.png) |
+| 按 UI 绘制倍率缩放虚线圆环描边与虚线尺寸 | 原点 (32, 32)，圆环半径 10、描边厚 2，默认居中对齐，虚线段长与间隔均为 2，UI 绘制倍率 2 | 圆环几何半径保持为 10，居中描边外半径 12、内半径 8，描边厚度变为 4，每段实线长度与间隔均为 4 | ![](TestData/DrawScreenShapesTests/按%20UI%20绘制倍率缩放虚线圆环描边与虚线尺寸.png) |
+| 按形状缩放与 UI 绘制倍率合成圆弧描边尺寸 | 原点 (32, 32)，圆弧半径 8，起始角 0，扫过 π/2，透明填充，白色描边厚 2、偏移 1、向内对齐，形状缩放 2，UI 绘制倍率 2 | 圆弧几何半径按形状缩放变为 16，白色描边厚度变为 8、偏移变为 4 | ![](TestData/DrawScreenShapesTests/按形状缩放与%20UI%20绘制倍率合成圆弧描边尺寸.png) |
+| 按 UI 绘制倍率缩放线段描边 | 原点 (32, 32)，线段局部坐标 -10 到 10，透明填充，白色描边厚 2，UI 绘制倍率 2 | 线段长度保持为 20，白色描边厚度变为 4 | ![](TestData/DrawScreenShapesTests/按%20UI%20绘制倍率缩放线段描边.png) |
+| 按形状缩放与 UI 绘制倍率合成椭圆描边样式 | 原点 (32, 32)，椭圆横半径 12、纵半径 6，透明填充，白色描边厚 2、偏移 1、向内对齐，虚线段长与间隔均为 2，形状缩放 2，UI 绘制倍率 2 | 椭圆几何横半径与纵半径按形状缩放变为 24 与 12，白色描边厚度变为 8、偏移变为 4，虚线长度与间隔变为 8 | ![](TestData/DrawScreenShapesTests/按形状缩放与%20UI%20绘制倍率合成椭圆描边样式.png) |
 | 绘制圆弧 | 原点 (32, 32)，圆弧半径 10，起始角 0，扫过 π/2，白色描边厚 2 | 以屏幕 (32, 32) 为圆心的四分之一圆弧 | ![](TestData/DrawScreenShapesTests/绘制圆弧.png) |
 | 按旋转摆放圆弧 | 原点 (32, 32)，旋转约 40°，圆弧半径 10，起始角约 17°，扫过约 109°，白色描边厚 2 | 以屏幕 (32, 32) 为圆心的圆弧整体旋转约 40°，覆盖下方，起始角一侧朝右下，扫掠至左下 | ![](TestData/DrawScreenShapesTests/按旋转摆放圆弧.png) |
 | 绘制线段 | 原点 (32, 32)，线段局部坐标 -10 到 10，白色描边厚 2 | 水平线段居中于屏幕 (32, 32) | ![](TestData/DrawScreenShapesTests/绘制线段.png) |
@@ -52,6 +60,7 @@ DrawScreenShapesSystem 把携带形状与屏幕变换的实体绘制到相机。
 | 匹配旋转屏幕文本渲染图像 | 屏幕原点 (32, 32)，旋转 0.7 弧度，文本「SolarMax」字号 10，居中对齐，白色填充 | 文本绕原点顺时针旋转约 40°，整体仍落在画面内 | ![](TestData/DrawScreenShapesTests/匹配旋转屏幕文本渲染图像.png) |
 | 按屏幕变换旋转文本的局部坐标位置 | 屏幕原点 (32, 32)，旋转 π/2，文本在 Shape 局部坐标中的位置为 (5, 0)，文本「SolarMax」字号 10，居中对齐，白色填充 | 文本对齐点落在屏幕 (32, 37)，文字方向随实体旋转 | ![](TestData/DrawScreenShapesTests/按屏幕变换旋转文本的局部坐标位置.png) |
 | 匹配带阴影的缩放文本渲染图像 | 屏幕原点 (32, 32)，旋转 0.7 弧度，文本「SolarMax」字号 5、缩放 2，居中对齐，白色填充，红色阴影偏移 (0, 5) | 文本绕原点顺时针旋转约 40°，红色阴影按同一旋转与缩放偏移到文字左下方 | ![](TestData/DrawScreenShapesTests/匹配带阴影的缩放文本渲染图像.png) |
+| 按形状缩放与 UI 绘制倍率合成文本样式 | 屏幕原点 (32, 32)，旋转 0.7 弧度，文本「SolarMax」局部位置 (5, 0)、字号 3、形状缩放 1.5，居中对齐，白色填充，红色阴影偏移 (0, 3)，UI 绘制倍率 2 | 文本对齐点按形状缩放与旋转位于屏幕约 (37.7, 36.8)，字号变为 9，红色阴影按同一旋转与 3 倍偏移到文字左下方 | ![](TestData/DrawScreenShapesTests/按形状缩放与%20UI%20绘制倍率合成文本样式.png) |
 | 保持屏幕空间形状的屏幕像素尺寸 | `Projection.WorldToScreenHorizontalScale = 2`，屏幕原点 (32, 32)，白色圆半径 10 | 圆的屏幕半径保持为 10 | ![](TestData/DrawScreenShapesTests/保持屏幕空间形状的屏幕像素尺寸.png) |
 | 保持屏幕空间虚线圆环的屏幕像素尺寸 | `Projection.WorldToScreenHorizontalScale = 2`，屏幕原点 (32, 32)，白色虚线圆环半径 10、描边厚度 2，虚线每段长度与间隔均为 2 | 圆环半径保持为 10、描边厚度保持为 2，虚线长度与间隔均为 2 | ![](TestData/DrawScreenShapesTests/保持屏幕空间虚线圆环的屏幕像素尺寸.png) |
 | 保持屏幕空间文本与阴影的屏幕像素尺寸 | `Projection.WorldToScreenHorizontalScale = 2`，屏幕原点 (32, 32)，白色文本「SolarMax」字号 5、居中对齐，红色阴影偏移 (1, 2) | 文本字号保持为 5，阴影偏移保持为 (1, 2) | ![](TestData/DrawScreenShapesTests/保持屏幕空间文本与阴影的屏幕像素尺寸.png) |

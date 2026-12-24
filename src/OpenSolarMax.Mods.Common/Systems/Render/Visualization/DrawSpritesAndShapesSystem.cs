@@ -163,8 +163,7 @@ public sealed partial class DrawSpritesAndShapesSystem(World world, ShapeBatch b
         var axisY = Vector2.TransformNormal(Vector2.UnitY, anchorToScreen);
         var geometryScale = new Vector2(axisX.Length(), axisY.Length());
 
-        // 描边粗细、字号和虚线长度按 Projection.WorldToScreenHorizontalScale 换算。
-        // 阴影偏移作为二维向量，同样通过 WorldToScreen 变换。
+        // 描边粗细、字号、虚线长度和阴影偏移按 Projection.WorldToScreenHorizontalScale 换算。
         var shapeScale = scale * projection.WorldToScreenHorizontalScale;
 
         ShapeBatchRenderer.DrawEntity(
