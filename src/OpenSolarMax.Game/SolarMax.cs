@@ -8,13 +8,13 @@ using Nine.Assets;
 using Nine.Screens;
 using OpenSolarMax.Game.Assets;
 using OpenSolarMax.Game.Audio;
-using OpenSolarMax.Game.Platform;
 using OpenSolarMax.Game.Screens;
 using OpenSolarMax.Game.Screens.Pages;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.Screens.Views;
 using OpenSolarMax.Game.Sessions;
 using OpenSolarMax.Game.UserData;
+using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 using OpenSolarMax.Game.Utils;
 using FmodStudioSystem = FMOD.Studio.System;
@@ -28,6 +28,7 @@ public class SolarMax : XNAGame, IUiServices
     private bool _initialized;
 
     private readonly GraphicsDeviceManager _graphics;
+    private readonly DisplayController _displayController;
 
     private float _uiScale = 1f;
 
@@ -54,14 +55,26 @@ public class SolarMax : XNAGame, IUiServices
 
     public SolarMax()
     {
-        var initialWindowSize = new Point(1920, 1080);
-        _graphics = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = initialWindowSize.X,
-            PreferredBackBufferHeight = initialWindowSize.Y,
-            PreferMultiSampling = true,
-        };
+        // 初始化目录
+        _envs = new Envs();
+        _paths = new Paths();
+        _folders = new Folders(_envs, _paths);
+
+        // 初始化用户数据服务
+        _userDataService = new UserDataService(
+            new LevelProgressService(_folders),
+            new DisplaySettingsService(_folders)
+        );
+
+        _graphics = new GraphicsDeviceManager(this) { PreferMultiSampling = true };
         _graphics.PreparingDeviceSettings += PreparingDeviceSettings;
+
+        _displayController = new DisplayController(
+            this,
+            _graphics,
+            _userDataService.DisplaySettings
+        );
+        Components.Add(_displayController);
 
         // 允许用户拉伸窗口
         Window.AllowUserResizing = true;
@@ -98,38 +111,6 @@ public class SolarMax : XNAGame, IUiServices
     internal GameSession GameSession => _gameSession;
 
     public ScreenManager ScreenManager => _globalScreenManager;
-
-    private Point ReadWindowSize()
-    {
-        var pp = GraphicsDevice.PresentationParameters;
-        return new Point(pp.BackBufferWidth, pp.BackBufferHeight);
-    }
-
-    private void UpdateWindowSize()
-    {
-        var currentSize = _globalScreenManager.WindowSize;
-        var pp = GraphicsDevice.PresentationParameters;
-        if (currentSize.X == pp.BackBufferWidth && currentSize.Y == pp.BackBufferHeight)
-            return;
-
-        // 窗口尺寸更新后通知屏幕体系，确保页面拿到最新尺寸。
-        _globalScreenManager.WindowSize = ReadWindowSize();
-    }
-
-    private void UpdateWindowMinimumSize()
-    {
-        var minimumSize = DisplayMetrics.GetMinimumWindowSize();
-        SdlWindow.SetMinimumSize(Window.Handle, minimumSize.X, minimumSize.Y);
-
-        var windowSize = ReadWindowSize();
-        if (windowSize.X >= minimumSize.X && windowSize.Y >= minimumSize.Y)
-            return;
-
-        _graphics.PreferredBackBufferWidth = Math.Max(windowSize.X, minimumSize.X);
-        _graphics.PreferredBackBufferHeight = Math.Max(windowSize.Y, minimumSize.Y);
-        _graphics.ApplyChanges();
-        UpdateWindowSize();
-    }
 
     /// <summary>
     /// 运行时 UI 缩放选项，默认 1.0。
@@ -168,20 +149,10 @@ public class SolarMax : XNAGame, IUiServices
         var pair = new ConcurrentExclusiveSchedulerPair();
         _loadingTaskScheduler = pair.ExclusiveScheduler;
 
-        // 初始化目录
-        _envs = new Envs();
-        _paths = new Paths();
-        _folders = new Folders(_envs, _paths);
-
-        // 初始化用户数据服务
-        _userDataService = new UserDataService(new LevelProgressService(_folders));
-
         // 初始化模组管理器
         _gameSession = new GameSession(this);
 
         // 初始化窗口尺寸与渲染资源
-        var windowSize = ReadWindowSize();
-
         _shapeBatch = new ShapeBatch(GraphicsDevice);
 
         // 初始化全局 fmod 音频系统
@@ -216,14 +187,12 @@ public class SolarMax : XNAGame, IUiServices
 
         // 初始化全局界面管理器
         _globalScreenManager = new ScreenManager(new ScreenFactory(this), this);
-        _globalScreenManager.WindowSize = windowSize;
+        _displayController.AttachScreenManager(_globalScreenManager);
         Components.Add(_globalScreenManager);
+        _displayController.MoveWindowToStartupDisplay();
 
         base.Initialize();
         _initialized = true;
-
-        // SDL 最小客户区直接限制窗口拖动，缩放过程由 SDL 管理窗口尺寸。
-        UpdateWindowMinimumSize();
     }
 
     protected override void LoadContent()
@@ -253,7 +222,6 @@ public class SolarMax : XNAGame, IUiServices
 
     protected override void Update(GameTime gameTime)
     {
-        UpdateWindowSize();
         _globalFmodSystem.update();
         base.Update(gameTime);
     }

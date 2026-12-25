@@ -1,3 +1,4 @@
+using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 
 namespace OpenSolarMax.Game.UserData;
@@ -8,4 +9,6 @@ namespace OpenSolarMax.Game.UserData;
 public interface IUserDataService
 {
     ILevelProgressService LevelProgress { get; }
+
+    IDisplaySettingsService DisplaySettings { get; }
 }
