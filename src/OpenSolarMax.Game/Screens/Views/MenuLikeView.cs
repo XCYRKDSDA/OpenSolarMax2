@@ -135,8 +135,10 @@ internal class MenuLikeView
         };
         _scrollViewer.Confirmed += ScrollViewerOnConfirmed;
 
+        var scrolling = viewModel.BackgroundScrolling;
         _pageBackground.TextureAnchor = ResolveBackgroundTextureAnchor(
-            viewModel.BackgroundScrolling,
+            scrolling,
+            1,
             viewModel.InitializeIndex
         );
 
@@ -296,12 +298,11 @@ internal class MenuLikeView
         }
     }
 
-    private float ResolveBackgroundSpacing(BackgroundScrolling scrolling) =>
+    private float ResolveBackgroundSpacing(BackgroundScrolling scrolling, float scale) =>
         scrolling.Spacing.Match(
-            // 绝对间距
+            // 绝对间距直接定义在纹理像素空间
             abs => abs.TextureAnchorPerPosition,
-            // 相对间距
-            // 控件工作在 UI 坐标下，背景工作在物理像素空间，需要按绘制倍率缩放
+            // 相对间距工作在 UI 坐标下，先在屏幕像素下计算，再换算为纹理像素
             rel =>
                 (rel.Multiplier ?? _defaultMultiplier)
                 * _scrollViewer.ItemSpacing
@@ -309,11 +310,16 @@ internal class MenuLikeView
                     UiServices.ScreenManager.WindowSize,
                     UiServices.UiScale
                 )
+                / scale
         );
 
-    private float ResolveBackgroundTextureAnchor(BackgroundScrolling scrolling, float position) =>
+    private float ResolveBackgroundTextureAnchor(
+        BackgroundScrolling scrolling,
+        float scale,
+        float position
+    ) =>
         scrolling.TextureAnchor
-        + (position - scrolling.Position) * ResolveBackgroundSpacing(scrolling);
+        + (position - scrolling.Position) * ResolveBackgroundSpacing(scrolling, scale);
 
     private void ScrollViewerOnScrolled(object? sender, float delta)
     {
@@ -323,13 +329,16 @@ internal class MenuLikeView
 
         var scrolling = ViewModel.BackgroundScrolling;
         var position = focus.Index + (float)focus.NormalizedOffset / 2;
+        var backgroundScale = _pageBackground.LastRenderScale;
         _pageBackground.TextureAnchor = scrolling.Spacing.Match(
             // 绝对间距按当前位置计算，避免增量累加产生数值漂移
-            abs => ResolveBackgroundTextureAnchor(scrolling, position),
+            abs => ResolveBackgroundTextureAnchor(scrolling, backgroundScale, position),
             // 相对间距按本次位置变化增量更新；窗口尺寸变化时不触发 Scrolled，锚点保持不变
             rel =>
                 _pageBackground.TextureAnchor
-                + delta / _scrollViewer.ItemSpacing * ResolveBackgroundSpacing(scrolling)
+                + delta
+                    / _scrollViewer.ItemSpacing
+                    * ResolveBackgroundSpacing(scrolling, backgroundScale)
         );
 
         var absOffset = Math.Abs(focus.NormalizedOffset);
@@ -410,6 +419,34 @@ internal class MenuLikeView
     {
         base.Update(gameTime);
         _scrollViewer.Update(gameTime);
+
+        // 主、次背景的锚点跟着页面背景的实际位置走，距离为条目与当前位置的间距
+        var focus = _scrollViewer.Focus;
+        if (!double.IsNaN(focus.NormalizedOffset))
+        {
+            var position = focus.Index + (float)focus.NormalizedOffset / 2;
+            if (ViewModel.PrimaryItemBackgroundTextureAnchor is { } primaryTextureAnchor)
+            {
+                SyncItemBackground(
+                    _primaryBackground,
+                    ViewModel.PrimaryItemIndex,
+                    primaryTextureAnchor,
+                    position
+                );
+            }
+            if (
+                ViewModel.SecondaryItemIndex is { } secondaryIndex
+                && ViewModel.SecondaryItemBackgroundTextureAnchor is { } secondaryTextureAnchor
+            )
+            {
+                SyncItemBackground(
+                    _secondaryBackground,
+                    secondaryIndex,
+                    secondaryTextureAnchor,
+                    position
+                );
+            }
+        }
     }
 
     public override void OnWindowSizeChanged(Point size)
@@ -461,42 +498,17 @@ internal class MenuLikeView
         float position
     )
     {
+        var scale = _pageBackground.LastRenderScale;
+        var viewportSpacing =
+            ResolveBackgroundSpacing(ViewModel.BackgroundScrolling, scale) * scale;
+
         background.TextureAnchor = textureAnchor;
         background.TargetAnchorInViewport =
-            _pageBackground.ActualAnchorInViewport
-            + (index - position) * ResolveBackgroundSpacing(ViewModel.BackgroundScrolling);
+            _pageBackground.ActualAnchorInViewport + (index - position) * viewportSpacing;
     }
 
     public override void Draw(GameTime gameTime)
     {
-        // 主、次背景的锚点跟着页面背景的实际位置走，距离为条目与当前位置的间距
-        var focus = _scrollViewer.Focus;
-        if (!double.IsNaN(focus.NormalizedOffset))
-        {
-            var position = focus.Index + (float)focus.NormalizedOffset / 2;
-            if (ViewModel.PrimaryItemBackgroundTextureAnchor is { } primaryTextureAnchor)
-            {
-                SyncItemBackground(
-                    _primaryBackground,
-                    ViewModel.PrimaryItemIndex,
-                    primaryTextureAnchor,
-                    position
-                );
-            }
-            if (
-                ViewModel.SecondaryItemIndex is { } secondaryIndex
-                && ViewModel.SecondaryItemBackgroundTextureAnchor is { } secondaryTextureAnchor
-            )
-            {
-                SyncItemBackground(
-                    _secondaryBackground,
-                    secondaryIndex,
-                    secondaryTextureAnchor,
-                    position
-                );
-            }
-        }
-
         _pageBackground.Draw(gameTime);
         _secondaryBackground.Draw(gameTime);
         _primaryBackground.Draw(gameTime);

@@ -32,6 +32,11 @@ internal class HorizontalScrollingBackground(GraphicsDevice graphicsDevice)
     private float _lastRenderScale;
 
     /// <summary>
+    /// 上一次绘制使用的缩放比，首次绘制前为 0
+    /// </summary>
+    public float LastRenderScale => _lastRenderScale;
+
+    /// <summary>
     /// 控制模式，默认自动
     /// </summary>
     public ScrollingBackgroundControlMode ControlMode { get; set; } =
