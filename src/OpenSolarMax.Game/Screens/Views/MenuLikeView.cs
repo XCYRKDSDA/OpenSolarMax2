@@ -151,7 +151,7 @@ internal class MenuLikeView
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             FadeIn = 0,
-            Visible = false,
+            Opacity = 0,
         };
         _scrollViewer.PreviewPanel.Widgets.Add(_primaryPreview);
         _scrollViewer.PreviewPanel.Widgets.Add(_secondaryPreview);
@@ -346,7 +346,7 @@ internal class MenuLikeView
 
         _primaryPreview.FadeIn = (float)Math.Max(1 - absOffset, 0);
         _secondaryPreview.FadeIn = 0;
-        _secondaryPreview.Visible = !primaryOnly;
+        _secondaryPreview.Opacity = primaryOnly ? 0 : 1;
 
         UpdateBackgroundOpacities();
     }
@@ -554,9 +554,9 @@ internal class MenuLikeView
         };
         _rootPanel.Widgets.Add(_floatingPreview);
 
-        // 关闭嵌入的自带控件的渲染
-        _primaryPreview.Visible = false;
-        _secondaryPreview.Visible = false;
+        // 关闭嵌入的自带控件的渲染；保留 Visible 以便尺寸变化时继续参与布局
+        _primaryPreview.Opacity = 0;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -570,8 +570,8 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 开启嵌入的自带控件的渲染
-        _secondaryPreview.Visible = true;
-        _primaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
+        _primaryPreview.Opacity = 1;
 
         // 移除悬浮预览控件
         _rootPanel.Widgets.Remove(_floatingPreview);
@@ -610,7 +610,7 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionSourceState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Visible = false;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -629,7 +629,7 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;
@@ -654,7 +654,7 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionTargetState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Visible = false;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -673,7 +673,7 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;
