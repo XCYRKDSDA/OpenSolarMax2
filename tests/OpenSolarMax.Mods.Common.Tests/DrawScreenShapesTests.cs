@@ -9,6 +9,9 @@
 // - 系统按屏幕位姿摆放形状：Position 是原点屏幕坐标，几何坐标是相对原点的偏移，Rotation 以弧度围绕原点旋转，
 //   Scale 同时缩放几何尺寸、描边厚度、字号、虚线长度与阴影偏移。
 //   屏幕坐标到 NDC 的映射由 Projection.ScreenToNdc 完成；Shape 的几何与尺寸参数、ScreenTransform.Position 使用屏幕像素。
+// - RenderSettings.UiDrawScale 缩放描边厚度、描边偏移、虚线长度与间隔、字号与文字阴影偏移。
+//   屏幕空间形状的样式倍率为 Shape.Scale 与 RenderSettings.UiDrawScale 的乘积。
+//   位置、几何尺寸与文本对齐位置由 Shape.Scale 和屏幕位姿计算。
 // - Shape 的全部几何类型（圆形、圆弧、线段、椭圆、矩形、文本）都参与绘制。
 // - ScreenTransform.Rotation 通过同一个局部到屏幕矩阵同时旋转文本 Position 与文字方向；
 //   ScreenTransform.Position 只负责平移。文本 Position 与对齐点都在 Shape 局部坐标系中。
@@ -146,7 +149,11 @@ public class DrawScreenShapesTests
         int tolerance
     ) => PixelCapture.AssertPixel(pixels, Size, screenX, Size - screenY, expected, tolerance);
 
-    public sealed record ScreenShapeCase(ScreenTransform Transform, Shape Shape);
+    public sealed record ScreenShapeCase(
+        ScreenTransform Transform,
+        Shape Shape,
+        float UiDrawScale = 1
+    );
 
     public static TheoryData<string, ScreenShapeCase> ScreenShapeGoldenCases =>
         new()
@@ -186,6 +193,100 @@ public class DrawScreenShapesTests
                         BorderAlignment = Shape.ThicknessAlignment.Centered,
                         Scale = 2,
                     }
+                )
+            },
+            {
+                "按 UI 绘制倍率缩放圆环描边与描边偏移",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 16),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        BorderOffset = -2,
+                        BorderAlignment = Shape.ThicknessAlignment.Inside,
+                    },
+                    UiDrawScale: 2
+                )
+            },
+            {
+                "按 UI 绘制倍率缩放选框描边",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Rectangle(new Vector2(-8, -8), new Vector2(16, 16)),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    },
+                    UiDrawScale: 2
+                )
+            },
+            {
+                "按 UI 绘制倍率缩放虚线圆环描边与虚线尺寸",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Circle(Vector2.Zero, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        Dash = new DashStyle(2, 2),
+                    },
+                    UiDrawScale: 2
+                )
+            },
+            {
+                "按形状缩放与 UI 绘制倍率合成圆弧描边尺寸",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Arc(Vector2.Zero, 8, 0, MathF.PI / 2),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        BorderOffset = 1,
+                        BorderAlignment = Shape.ThicknessAlignment.Inside,
+                        Scale = 2,
+                    },
+                    UiDrawScale: 2
+                )
+            },
+            {
+                "按 UI 绘制倍率缩放线段描边",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Line(-10, 10),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                    },
+                    UiDrawScale: 2
+                )
+            },
+            {
+                "按形状缩放与 UI 绘制倍率合成椭圆描边样式",
+                new ScreenShapeCase(
+                    new ScreenTransform { Position = new Vector2(32, 32) },
+                    new Shape
+                    {
+                        Geometry = new Shape.Ellipse(Vector2.Zero, 12, 6),
+                        Fill = Color.Transparent,
+                        Border = Color.White,
+                        BorderThickness = 2,
+                        BorderOffset = 1,
+                        BorderAlignment = Shape.ThicknessAlignment.Inside,
+                        Dash = new DashStyle(2, 2),
+                        Scale = 2,
+                    },
+                    UiDrawScale: 2
                 )
             },
             {
@@ -374,9 +475,14 @@ public class DrawScreenShapesTests
     {
         _deviceFixture.Run(() =>
         {
-            // 数据准备阶段，相机提供 ScreenToNdc，实体携带用例给定的屏幕变换与形状组件。
+            // 数据准备阶段，相机提供 ScreenToNdc 与用例给定的 UiDrawScale，
+            // 实体携带用例给定的屏幕变换与形状组件。
             var world = World.Create();
-            AddCamera(world, ScreenToNdc);
+            AddCamera(
+                world,
+                ScreenToNdc,
+                renderSettings: new RenderSettings { UiDrawScale = data.UiDrawScale }
+            );
             AddShape(world, data.Transform, data.Shape);
 
             // 执行被测功能，绘制一帧并获取像素。
@@ -393,7 +499,9 @@ public class DrawScreenShapesTests
         float FontSize = 10,
         float Scale = 1,
         Gradient? Shadow = null,
-        Vector2 ShadowOffset = default
+        Vector2 ShadowOffset = default,
+        float UiDrawScale = 1,
+        Vector2 LocalPosition = default
     );
 
     public static TheoryData<string, ScreenTextCase> ScreenTextGoldenCases =>
@@ -424,6 +532,19 @@ public class DrawScreenShapesTests
                     ShadowOffset: new Vector2(0, 5)
                 )
             },
+            {
+                "按形状缩放与 UI 绘制倍率合成文本样式",
+                new ScreenTextCase(
+                    new ScreenTransform { Position = new Vector2(32, 32), Rotation = 0.7f },
+                    Shape.TextAlignment.Center,
+                    FontSize: 3,
+                    Scale: 1.5f,
+                    Shadow: Color.Red,
+                    ShadowOffset: new Vector2(0, 3),
+                    UiDrawScale: 2,
+                    LocalPosition: new Vector2(5, 0)
+                )
+            },
         };
 
     [Theory]
@@ -432,18 +553,22 @@ public class DrawScreenShapesTests
     {
         _deviceFixture.Run(() =>
         {
-            // 数据准备阶段，白色文本「SolarMax」按用例给定的屏幕变换、对齐方式、字号、缩放与阴影参数
-            // 摆放。
+            // 数据准备阶段，白色文本「SolarMax」按用例给定的局部位置、屏幕变换、对齐方式、字号、缩放、
+            // 阴影与 UiDrawScale 参数摆放。
             var font = LoadFont();
             var world = World.Create();
-            AddCamera(world, ScreenToNdc);
+            AddCamera(
+                world,
+                ScreenToNdc,
+                renderSettings: new RenderSettings { UiDrawScale = data.UiDrawScale }
+            );
             AddShape(
                 world,
                 data.Transform,
                 new Shape
                 {
                     Geometry = new Shape.Text(
-                        Vector2.Zero,
+                        data.LocalPosition,
                         "SolarMax",
                         data.FontSize,
                         font,

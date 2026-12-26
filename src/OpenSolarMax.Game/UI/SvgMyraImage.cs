@@ -57,7 +57,11 @@ public class SvgMyraImage : IImage
 
     public void Draw(RenderContext context, Rectangle dest, Color color)
     {
-        var scale = MathF.Max(dest.Width / _doc.ViewBox.Width, dest.Height / _doc.ViewBox.Height);
+        // 按照实际输出像素选择缓存分辨率，避免缩放后模糊
+        var contextScale = MathF.Max(context.Transform.Scale.X, context.Transform.Scale.Y);
+        var scale =
+            MathF.Max(dest.Width / _doc.ViewBox.Width, dest.Height / _doc.ViewBox.Height)
+            * contextScale;
         var logScale = (int)MathF.Ceiling(MathF.Log2(scale));
 
         if (!_cache.TryGetValue(logScale, out var texture))

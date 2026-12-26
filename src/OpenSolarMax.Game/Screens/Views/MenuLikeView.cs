@@ -15,6 +15,7 @@ using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.UI;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.Screens.Views;
 
@@ -39,8 +40,6 @@ internal class MenuLikeView
     private readonly Button _backwardButton;
     private readonly CustomHorizontalScrollViewer _scrollViewer;
     private FadableImage? _floatingPreview;
-
-    private bool _controlBackground = true;
 
     // 暂存的 reveal 条目索引, 在本界面激活时应用
     private int? _pendingRevealIndex;
@@ -67,6 +66,7 @@ internal class MenuLikeView
         : base(viewModel, uiServices)
     {
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -133,11 +133,12 @@ internal class MenuLikeView
         {
             Margin = new Thickness(20, 0, 20, 20),
         };
-        _scrollViewer.Scrolled += ScrollViewerOnScrolled;
         _scrollViewer.Confirmed += ScrollViewerOnConfirmed;
 
+        var scrolling = viewModel.BackgroundScrolling;
         _pageBackground.TextureAnchor = ResolveBackgroundTextureAnchor(
-            viewModel.BackgroundScrolling,
+            scrolling,
+            1,
             viewModel.InitializeIndex
         );
 
@@ -152,7 +153,7 @@ internal class MenuLikeView
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             FadeIn = 0,
-            Visible = false,
+            Opacity = 0,
         };
         _scrollViewer.PreviewPanel.Widgets.Add(_primaryPreview);
         _scrollViewer.PreviewPanel.Widgets.Add(_secondaryPreview);
@@ -178,6 +179,8 @@ internal class MenuLikeView
             // 写入聚焦状态使导航条立即跳转到目标条目精准居中处
             _scrollViewer.Focus = new FocusState(viewModel.PrimaryItemIndex, 0);
         }
+        // 放在初始 Focus 设置之后，避免构造期 Focus 写入触发 Scrolled，把初始焦点位移再次累加到已初始化的纹理锚点
+        _scrollViewer.Scrolled += ScrollViewerOnScrolled;
         _primaryPreview.Renderable = viewModel.PrimaryItemPreview;
 
         // 绑定 view model
@@ -295,11 +298,48 @@ internal class MenuLikeView
         }
     }
 
+    private float ResolveBackgroundSpacing(BackgroundScrolling scrolling, float scale) =>
+        scrolling.Spacing.Match(
+            // 绝对间距直接定义在纹理像素空间
+            abs => abs.TextureAnchorPerPosition,
+            // 相对间距工作在 UI 坐标下，先在屏幕像素下计算，再换算为纹理像素
+            rel =>
+                (rel.Multiplier ?? _defaultMultiplier)
+                * _scrollViewer.ItemSpacing
+                * DisplayMetrics.GetDrawScale(
+                    UiServices.ScreenManager.WindowSize,
+                    UiServices.UiScale
+                )
+                / scale
+        );
+
+    private float ResolveBackgroundTextureAnchor(
+        BackgroundScrolling scrolling,
+        float scale,
+        float position
+    ) =>
+        scrolling.TextureAnchor
+        + (position - scrolling.Position) * ResolveBackgroundSpacing(scrolling, scale);
+
     private void ScrollViewerOnScrolled(object? sender, float delta)
     {
         var focus = _scrollViewer.Focus;
         if (double.IsNaN(focus.NormalizedOffset))
             return;
+
+        var scrolling = ViewModel.BackgroundScrolling;
+        var position = focus.Index + (float)focus.NormalizedOffset / 2;
+        var backgroundScale = _pageBackground.LastRenderScale;
+        _pageBackground.TextureAnchor = scrolling.Spacing.Match(
+            // 绝对间距按当前位置计算，避免增量累加产生数值漂移
+            abs => ResolveBackgroundTextureAnchor(scrolling, backgroundScale, position),
+            // 相对间距按本次位置变化增量更新；窗口尺寸变化时不触发 Scrolled，锚点保持不变
+            rel =>
+                _pageBackground.TextureAnchor
+                + delta
+                    / _scrollViewer.ItemSpacing
+                    * ResolveBackgroundSpacing(scrolling, backgroundScale)
+        );
 
         var absOffset = Math.Abs(focus.NormalizedOffset);
         var primaryOnly =
@@ -315,7 +355,7 @@ internal class MenuLikeView
 
         _primaryPreview.FadeIn = (float)Math.Max(1 - absOffset, 0);
         _secondaryPreview.FadeIn = 0;
-        _secondaryPreview.Visible = !primaryOnly;
+        _secondaryPreview.Opacity = primaryOnly ? 0 : 1;
 
         UpdateBackgroundOpacities();
     }
@@ -380,21 +420,47 @@ internal class MenuLikeView
         base.Update(gameTime);
         _scrollViewer.Update(gameTime);
 
-        // 纹理锚点 = 按归一化位置在相邻条目锚点间插值。视口目标点固定为 0，即锁定在视口中心。
-        // NormalizedOffset 以半条目为单位，折算成位置后加上最近的条目索引
+        // 主、次背景的锚点跟着页面背景的实际位置走，距离为条目与当前位置的间距
         var focus = _scrollViewer.Focus;
-        if (
-            _controlBackground
-            && _scrollViewer.Widgets.Count > 0
-            && !double.IsNaN(focus.NormalizedOffset)
-        )
+        if (!double.IsNaN(focus.NormalizedOffset))
         {
             var position = focus.Index + (float)focus.NormalizedOffset / 2;
-            _pageBackground.TextureAnchor = ResolveBackgroundTextureAnchor(
-                ViewModel.BackgroundScrolling,
-                position
-            );
+            if (ViewModel.PrimaryItemBackgroundTextureAnchor is { } primaryTextureAnchor)
+            {
+                SyncItemBackground(
+                    _primaryBackground,
+                    ViewModel.PrimaryItemIndex,
+                    primaryTextureAnchor,
+                    position
+                );
+            }
+            if (
+                ViewModel.SecondaryItemIndex is { } secondaryIndex
+                && ViewModel.SecondaryItemBackgroundTextureAnchor is { } secondaryTextureAnchor
+            )
+            {
+                SyncItemBackground(
+                    _secondaryBackground,
+                    secondaryIndex,
+                    secondaryTextureAnchor,
+                    position
+                );
+            }
         }
+    }
+
+    public override void OnWindowSizeChanged(Point size)
+    {
+        base.OnWindowSizeChanged(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
+        _desktop.UpdateLayout();
     }
 
     public override void OnActivated()
@@ -432,54 +498,17 @@ internal class MenuLikeView
         float position
     )
     {
+        var scale = _pageBackground.LastRenderScale;
+        var viewportSpacing =
+            ResolveBackgroundSpacing(ViewModel.BackgroundScrolling, scale) * scale;
+
         background.TextureAnchor = textureAnchor;
         background.TargetAnchorInViewport =
-            _pageBackground.ActualAnchorInViewport
-            + (index - position) * ResolveBackgroundSpacing(ViewModel.BackgroundScrolling);
+            _pageBackground.ActualAnchorInViewport + (index - position) * viewportSpacing;
     }
-
-    private float ResolveBackgroundSpacing(BackgroundScrolling scrolling) =>
-        scrolling.Spacing.Match(
-            // 绝对间距
-            abs => abs.TextureAnchorPerPosition,
-            // 相对间距
-            rel => (rel.Multiplier ?? _defaultMultiplier) * _scrollViewer.ItemSpacing
-        );
-
-    private float ResolveBackgroundTextureAnchor(BackgroundScrolling scrolling, float position) =>
-        scrolling.TextureAnchor
-        + (position - scrolling.Position) * ResolveBackgroundSpacing(scrolling);
 
     public override void Draw(GameTime gameTime)
     {
-        // 主、次背景的锚点跟着页面背景的实际位置走，距离为条目与当前位置的间距
-        var focus = _scrollViewer.Focus;
-        if (!double.IsNaN(focus.NormalizedOffset))
-        {
-            var position = focus.Index + (float)focus.NormalizedOffset / 2;
-            if (ViewModel.PrimaryItemBackgroundTextureAnchor is { } primaryTextureAnchor)
-            {
-                SyncItemBackground(
-                    _primaryBackground,
-                    ViewModel.PrimaryItemIndex,
-                    primaryTextureAnchor,
-                    position
-                );
-            }
-            if (
-                ViewModel.SecondaryItemIndex is { } secondaryIndex
-                && ViewModel.SecondaryItemBackgroundTextureAnchor is { } secondaryTextureAnchor
-            )
-            {
-                SyncItemBackground(
-                    _secondaryBackground,
-                    secondaryIndex,
-                    secondaryTextureAnchor,
-                    position
-                );
-            }
-        }
-
         _pageBackground.Draw(gameTime);
         _secondaryBackground.Draw(gameTime);
         _primaryBackground.Draw(gameTime);
@@ -537,12 +566,11 @@ internal class MenuLikeView
         };
         _rootPanel.Widgets.Add(_floatingPreview);
 
-        // 关闭嵌入的自带控件的渲染
-        _primaryPreview.Visible = false;
-        _secondaryPreview.Visible = false;
+        // 关闭嵌入的自带控件的渲染；保留 Visible 以便尺寸变化时继续参与布局
+        _primaryPreview.Opacity = 0;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
-        _controlBackground = false;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
 
         _desktop.RefreshInputSnapshot();
@@ -551,12 +579,11 @@ internal class MenuLikeView
     void IVisualConfigurable<GamePlayTransitionSourceState>.ExitConfigurationMode()
     {
         // 恢复背景控制
-        _controlBackground = true;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 开启嵌入的自带控件的渲染
-        _secondaryPreview.Visible = true;
-        _primaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
+        _primaryPreview.Opacity = 1;
 
         // 移除悬浮预览控件
         _rootPanel.Widgets.Remove(_floatingPreview);
@@ -565,10 +592,7 @@ internal class MenuLikeView
 
     GamePlayTransitionSourceState IVisualConfigurable<GamePlayTransitionSourceState>.GetDefaultVisualState()
     {
-        var sourcePreviewLocation = new Rectangle(
-            _primaryPreview.ToGlobal(Point.Zero),
-            _primaryPreview.ActualBounds.Size
-        );
+        var sourcePreviewLocation = _primaryPreview.GetRoundedActualBoundsInDesktop();
         return new GamePlayTransitionSourceState(
             sourcePreviewLocation,
             _pageBackground.TextureAnchor,
@@ -598,10 +622,9 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionSourceState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Visible = false;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
-        _controlBackground = false;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
 
         _desktop.RefreshInputSnapshot();
@@ -615,11 +638,10 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionSourceState>.ExitConfigurationMode()
     {
         // 恢复背景控制
-        _controlBackground = true;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;
@@ -644,10 +666,9 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionTargetState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Visible = false;
+        _secondaryPreview.Opacity = 0;
 
         // 关闭背景控制
-        _controlBackground = false;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
 
         _desktop.RefreshInputSnapshot();
@@ -661,11 +682,10 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionTargetState>.ExitConfigurationMode()
     {
         // 恢复背景控制
-        _controlBackground = true;
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Visible = true;
+        _secondaryPreview.Opacity = 1;
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;

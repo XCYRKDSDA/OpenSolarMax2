@@ -14,6 +14,7 @@ using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.Screens.Views;
 using OpenSolarMax.Game.Sessions;
 using OpenSolarMax.Game.UserData;
+using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 using OpenSolarMax.Game.Utils;
 using FmodStudioSystem = FMOD.Studio.System;
@@ -23,7 +24,13 @@ namespace OpenSolarMax.Game;
 
 public class SolarMax : XNAGame, IUiServices
 {
+    // 是否已调用 Initialize
+    private bool _initialized;
+
     private readonly GraphicsDeviceManager _graphics;
+    private readonly DisplayController _displayController;
+
+    private float _uiScale = 1f;
 
     private Envs _envs;
     private Paths _paths;
@@ -38,8 +45,6 @@ public class SolarMax : XNAGame, IUiServices
     private AudioBusControllers _audioBuses;
 
     private ScreenManager _globalScreenManager;
-    private RenderTarget2D _renderTarget;
-    private SpriteBatch _spriteBatch;
     private ShapeBatch _shapeBatch;
 
     private TaskScheduler _loadingTaskScheduler;
@@ -50,13 +55,29 @@ public class SolarMax : XNAGame, IUiServices
 
     public SolarMax()
     {
-        _graphics = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = 1920,
-            PreferredBackBufferHeight = 1080,
-            PreferMultiSampling = true,
-        };
+        // 初始化目录
+        _envs = new Envs();
+        _paths = new Paths();
+        _folders = new Folders(_envs, _paths);
+
+        // 初始化用户数据服务
+        _userDataService = new UserDataService(
+            new LevelProgressService(_folders),
+            new DisplaySettingsService(_folders)
+        );
+
+        _graphics = new GraphicsDeviceManager(this) { PreferMultiSampling = true };
         _graphics.PreparingDeviceSettings += PreparingDeviceSettings;
+
+        _displayController = new DisplayController(
+            this,
+            _graphics,
+            _userDataService.DisplaySettings
+        );
+        Components.Add(_displayController);
+
+        // 允许用户拉伸窗口
+        Window.AllowUserResizing = true;
 
         IsMouseVisible = true;
 
@@ -91,9 +112,35 @@ public class SolarMax : XNAGame, IUiServices
 
     public ScreenManager ScreenManager => _globalScreenManager;
 
+    /// <summary>
+    /// 运行时 UI 缩放选项，默认 1.0。
+    /// </summary>
+    public float UiScale
+    {
+        get => _uiScale;
+        set
+        {
+            if (!float.IsFinite(value) || value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            if (_uiScale == value)
+                return;
+
+            // 在初始化之前只记录，不触发回调
+            _uiScale = value;
+            if (!_initialized)
+                return;
+
+            UiScaleChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public event EventHandler? UiScaleChanged;
+
     private void PreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
     {
-        e.GraphicsDeviceInformation.PresentationParameters.MultiSampleCount = 8;
+        var presentationParameters = e.GraphicsDeviceInformation.PresentationParameters;
+        presentationParameters.MultiSampleCount = 8;
+        presentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
     }
 
     protected override void Initialize()
@@ -102,29 +149,10 @@ public class SolarMax : XNAGame, IUiServices
         var pair = new ConcurrentExclusiveSchedulerPair();
         _loadingTaskScheduler = pair.ExclusiveScheduler;
 
-        // 初始化目录
-        _envs = new Envs();
-        _paths = new Paths();
-        _folders = new Folders(_envs, _paths);
-
-        // 初始化用户数据服务
-        _userDataService = new UserDataService(new LevelProgressService(_folders));
-
         // 初始化模组管理器
         _gameSession = new GameSession(this);
 
-        // 创建渲染相关内容
-        _renderTarget = new RenderTarget2D(
-            GraphicsDevice,
-            GraphicsDevice.PresentationParameters.BackBufferWidth,
-            GraphicsDevice.PresentationParameters.BackBufferHeight,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents // 保留
-        );
-        _spriteBatch = new SpriteBatch(GraphicsDevice, 1);
+        // 初始化窗口尺寸与渲染资源
         _shapeBatch = new ShapeBatch(GraphicsDevice);
 
         // 初始化全局 fmod 音频系统
@@ -159,9 +187,12 @@ public class SolarMax : XNAGame, IUiServices
 
         // 初始化全局界面管理器
         _globalScreenManager = new ScreenManager(new ScreenFactory(this), this);
+        _displayController.AttachScreenManager(_globalScreenManager);
         Components.Add(_globalScreenManager);
+        _displayController.MoveWindowToStartupDisplay();
 
         base.Initialize();
+        _initialized = true;
     }
 
     protected override void LoadContent()
@@ -197,15 +228,7 @@ public class SolarMax : XNAGame, IUiServices
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.SetRenderTarget(_renderTarget);
-
         GraphicsDevice.Clear(Color.Black);
-
         base.Draw(gameTime);
-
-        GraphicsDevice.SetRenderTarget(null);
-        _spriteBatch.Begin();
-        _spriteBatch.Draw(_renderTarget, Vector2.Zero, Color.White);
-        _spriteBatch.End();
     }
 }

@@ -66,7 +66,7 @@ public sealed class CustomHorizontalScrollViewer : Container
 
     private PointerState _pointerState = PointerState.None;
 
-    // 按下点与上一帧触点，均为全局坐标；触控只认第一个落点，
+    // 按下点为全局坐标，拖动期间的上一触点为 Desktop 设计坐标；触控只认第一个落点，
     // 状态机非 None 期间后续落点被忽略
     private Point _pressPoint;
     private Point _lastPointerPoint;
@@ -569,7 +569,7 @@ public sealed class CustomHorizontalScrollViewer : Container
             return;
 
         _pressPoint = pressPoint;
-        _lastPointerPoint = pressPoint;
+        _lastPointerPoint = Desktop.ToLocal(pressPoint);
         _pointerState = PointerState.Pending;
         _dragSamples.Clear();
 
@@ -584,22 +584,24 @@ public sealed class CustomHorizontalScrollViewer : Container
     /// </summary>
     private void DesktopOnTouchMoved(object? sender, EventArgs args)
     {
-        if (Desktop?.TouchPosition is not { } point)
+        if (Desktop is not { TouchPosition: { } rawPoint })
             return;
 
+        var point = Desktop.ToLocal(rawPoint);
         switch (_pointerState)
         {
             case PointerState.Pending:
             {
                 // 切比雪夫距离一旦超过阈值即进入拖动，不可逆，保持至抬起
+                var pressPoint = Desktop.ToLocal(_pressPoint);
                 var chebyshev = Math.Max(
-                    Math.Abs(point.X - _pressPoint.X),
-                    Math.Abs(point.Y - _pressPoint.Y)
+                    Math.Abs(point.X - pressPoint.X),
+                    Math.Abs(point.Y - pressPoint.Y)
                 );
                 if (chebyshev <= _clickThreshold)
                     return;
                 _pointerState = PointerState.Dragging;
-                ApplyScrollPosition(_scrollPosition - (point.X - _pressPoint.X));
+                ApplyScrollPosition(_scrollPosition - (point.X - pressPoint.X));
                 _lastPointerPoint = point;
                 break;
             }

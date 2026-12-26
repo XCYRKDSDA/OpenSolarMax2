@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Myra.Graphics2D;
 using Myra.Graphics2D.Brushes;
 using Myra.Graphics2D.UI;
+using Nine.Screens;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.UI;
 
@@ -61,6 +62,7 @@ internal class InitializationView : ViewBase<InitializationViewModel>
         panel.Widgets.Add(stack);
 
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _desktop.Root = panel;
 
         // 监听属性
@@ -80,6 +82,20 @@ internal class InitializationView : ViewBase<InitializationViewModel>
         _desktop.RefreshInputSnapshot();
 
         ViewModel.StartLoadingCommand.Execute(null);
+    }
+
+    public override void OnWindowSizeChanged(Point size)
+    {
+        base.OnWindowSizeChanged(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
+        _desktop.UpdateLayout();
     }
 
     public override void Draw(GameTime gameTime)

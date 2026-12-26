@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Game;
 using OpenSolarMax.Game.Audio;
 using OpenSolarMax.Game.UserData;
+using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 using FmodStudioSystem = FMOD.Studio.System;
 
@@ -75,6 +76,20 @@ public sealed class TestGameServices : IGameServices, IDisposable
     private sealed class MemoryUserDataService : IUserDataService
     {
         public ILevelProgressService LevelProgress { get; } = new MemoryLevelProgressService();
+
+        public IDisplaySettingsService DisplaySettings { get; } =
+            new MemoryDisplaySettingsService();
+    }
+
+    private sealed class MemoryDisplaySettingsService : IDisplaySettingsService
+    {
+        public int WindowWidth { get; set; } = 1920;
+
+        public int WindowHeight { get; set; } = 1080;
+
+        public bool IsFullScreen { get; set; }
+
+        public int? DisplayIndex { get; set; }
     }
 
     private sealed class MemoryLevelProgressService : ILevelProgressService

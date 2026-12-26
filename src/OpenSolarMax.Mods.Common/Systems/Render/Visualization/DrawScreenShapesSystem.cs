@@ -49,12 +49,14 @@ public sealed partial class DrawScreenShapesSystem(World world, ShapeBatch batch
                 * Matrix.CreateRotationZ(transform.Rotation)
                 * Matrix.CreateTranslation(transform.Position.X, transform.Position.Y, 0);
 
+            // 位置与几何尺寸只按 Shape.Scale 变换，不乘 UI 绘制倍率；
+            // 描边粗细、字号等标量样式尺寸按 Shape.Scale 与 UI 绘制倍率共同缩放。
             ShapeBatchRenderer.DrawEntity(
                 batch,
                 in shape,
                 in localToScreen,
                 new Vector2(shapeScale),
-                shapeScale,
+                shapeScale * renderSettings.UiDrawScale,
                 renderSettings.Opacity
             );
         }

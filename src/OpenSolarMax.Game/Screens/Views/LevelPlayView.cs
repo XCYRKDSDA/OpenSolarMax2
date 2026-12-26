@@ -13,6 +13,7 @@ using OpenSolarMax.Game.Modding.UI;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.UI;
+using OpenSolarMax.Game.Utils;
 
 namespace OpenSolarMax.Game.Screens.Views;
 
@@ -30,12 +31,36 @@ internal class LevelPlayView
     private readonly InputPassthroughWidget _embeddingWorldView;
     private InputPassthroughWidget? _floatingWorldView;
 
-    private readonly RenderTarget2D _uiRenderTarget;
+    private RenderTarget2D _uiRenderTarget;
     private readonly SpriteBatch _uiSpriteBatch;
 
     private readonly PauseOverlay _pauseOverlay;
     private GameTime? _frozenRenderTime;
     private bool _wasEscapeDown;
+
+    private RenderTarget2D CreateUiRenderTarget(Point size)
+    {
+        return new RenderTarget2D(
+            UiServices.GraphicsDevice,
+            size.X,
+            size.Y,
+            false,
+            SurfaceFormat.Color,
+            DepthFormat.None,
+            0,
+            RenderTargetUsage.PreserveContents
+        );
+    }
+
+    private void ResizeUiRenderTarget(Point size)
+    {
+        if (_uiRenderTarget.Width == size.X && _uiRenderTarget.Height == size.Y)
+            return;
+
+        // 尺寸变化时释放旧目标，防止旧尺寸内容残留。
+        _uiRenderTarget.Dispose();
+        _uiRenderTarget = CreateUiRenderTarget(size);
+    }
 
     public LevelPlayView(LevelPlayViewModel viewModel, IUiServices uiServices)
         : base(viewModel, uiServices)
@@ -47,22 +72,13 @@ internal class LevelPlayView
             ControlMode = ScrollingBackgroundControlMode.Manual,
         };
 
-        var pp = uiServices.GraphicsDevice.PresentationParameters;
-        _uiRenderTarget = new RenderTarget2D(
-            uiServices.GraphicsDevice,
-            pp.BackBufferWidth,
-            pp.BackBufferHeight,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents
-        );
+        _uiRenderTarget = CreateUiRenderTarget(UiServices.ScreenManager.WindowSize);
         _uiSpriteBatch = new SpriteBatch(uiServices.GraphicsDevice, 1);
 
         #region 初始化 UI
 
         _desktop = new Desktop();
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -369,6 +385,7 @@ internal class LevelPlayView
 
     private void UpdateWorldInputState(bool discardEdges = false)
     {
+        // 视图投影使用设备像素客户区坐标，鼠标状态保持同一坐标空间。
         var mouseState = Mouse.GetState();
         ViewModel.World.Query(
             new QueryDescription().WithAll<MouseDeviceState>(),
@@ -443,6 +460,21 @@ internal class LevelPlayView
         _wasEscapeDown = Keyboard.GetState().IsKeyDown(Keys.Escape);
     }
 
+    public override void OnWindowSizeChanged(Point size)
+    {
+        base.OnWindowSizeChanged(size);
+        ResizeUiRenderTarget(size);
+        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.UpdateLayout();
+    }
+
+    protected override void OnUiScaleChanged(float uiScale)
+    {
+        base.OnUiScaleChanged(uiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, uiScale);
+        _desktop.UpdateLayout();
+    }
+
     public override void OnActivated()
     {
         base.OnActivated();
@@ -500,8 +532,10 @@ internal class LevelPlayView
         // 再画世界
         _desktop.UpdateLayout(); // 强行排版一次
         var worldView = _floatingWorldView ?? _embeddingWorldView; // 优先选用悬浮的世界视图控件以应用动画
-        var viewport = new Viewport(
-            new Rectangle(worldView.ToGlobal(Point.Zero), worldView.ActualBounds.Size)
+        var viewport = new Viewport(worldView.GetRoundedActualBoundsInDevice());
+        var uiDrawScale = DisplayMetrics.GetDrawScale(
+            UiServices.ScreenManager.WindowSize,
+            UiServices.UiScale
         );
         ViewModel.World.Query(
             new QueryDescription().WithAll<Viewport, RenderSettings>(),
@@ -509,6 +543,7 @@ internal class LevelPlayView
             {
                 viewport2 = viewport;
                 renderSettings.Opacity = worldView.Opacity;
+                renderSettings.UiDrawScale = uiDrawScale;
             }
         );
         var renderTime = gameTime;
@@ -577,10 +612,7 @@ internal class LevelPlayView
         _floatingWorldView!.Opacity = state.Opacity;
 
         // 以嵌入视图的区域为基准，计算居中缩放后的世界渲染区域
-        var worldBounds = new Rectangle(
-            _embeddingWorldView.ToGlobal(Point.Zero),
-            _embeddingWorldView.ActualBounds.Size
-        );
+        var worldBounds = _embeddingWorldView.GetRoundedActualBoundsInDesktop();
         var scaledWidth = (int)MathF.Round(worldBounds.Width * state.WorldScaling);
         var scaledHeight = (int)MathF.Round(worldBounds.Height * state.WorldScaling);
         _floatingWorldView!.Left = worldBounds.X + (worldBounds.Width - scaledWidth) / 2;
@@ -617,10 +649,7 @@ internal class LevelPlayView
 
     GamePlayTransitionTargetState IVisualConfigurable<GamePlayTransitionTargetState>.GetDefaultVisualState()
     {
-        var targetPreviewLocation = new Rectangle(
-            _embeddingWorldView.ToGlobal(Point.Zero),
-            _embeddingWorldView.ActualBounds.Size
-        );
+        var targetPreviewLocation = _embeddingWorldView.GetRoundedActualBoundsInDesktop();
         var currentSpeed = _speedButtonsMap.First(b => b.Key.IsToggled).Value;
         return new GamePlayTransitionTargetState(
             targetPreviewLocation,
