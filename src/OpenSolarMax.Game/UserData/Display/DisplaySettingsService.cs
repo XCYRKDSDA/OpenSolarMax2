@@ -73,8 +73,6 @@ internal sealed class DisplaySettingsService : IDisplaySettingsService
     {
         lock (_sync)
         {
-            _settingsFile.Directory.Create();
-
             var state = new JsonDisplaySettings
             {
                 WindowWidth = _windowWidth,
@@ -83,37 +81,9 @@ internal sealed class DisplaySettingsService : IDisplaySettingsService
                 DisplayIndex = _displayIndex,
             };
 
-            // 临时文件与目标同目录，便于最后原子替换。
-            var tempFile = new FileEntry(
-                _settingsFile.FileSystem,
-                _settingsFile.Directory.Path
-                    / $".{Path.GetFileName(_settingsFile.Path.ToString())}.{Guid.NewGuid():N}.tmp"
+            _settingsFile.AtomicWriteAllBytes(
+                JsonSerializer.SerializeToUtf8Bytes(state, _jsonOptions)
             );
-
-            try
-            {
-                using (
-                    var stream = tempFile.Open(FileMode.CreateNew, FileAccess.Write, FileShare.None)
-                )
-                {
-                    JsonSerializer.Serialize(stream, state, _jsonOptions);
-                    stream.Flush();
-                }
-
-                // Zio 0.17.0 的 ReplaceFile 实际由复制和删除组成，可能生成不完整文件。
-                // 同目录移动依赖文件系统的原子重命名语义。
-                File.Move(
-                    tempFile.FileSystem.ConvertPathToInternal(tempFile.Path),
-                    _settingsFile.FileSystem.ConvertPathToInternal(_settingsFile.Path),
-                    true
-                );
-            }
-            finally
-            {
-                // 保存失败时清理临时文件。
-                if (tempFile.Exists)
-                    tempFile.Delete();
-            }
         }
     }
 
