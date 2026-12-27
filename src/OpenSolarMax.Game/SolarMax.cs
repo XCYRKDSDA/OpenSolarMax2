@@ -14,7 +14,6 @@ using OpenSolarMax.Game.Screens.ViewModels;
 using OpenSolarMax.Game.Screens.Views;
 using OpenSolarMax.Game.Sessions;
 using OpenSolarMax.Game.UserData;
-using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 using OpenSolarMax.Game.Utils;
 using FmodStudioSystem = FMOD.Studio.System;
@@ -63,17 +62,13 @@ public class SolarMax : XNAGame, IUiServices
         // 初始化用户数据服务
         _userDataService = new UserDataService(
             new LevelProgressService(_folders),
-            new DisplaySettingsService(_folders)
+            new UserSettingsService(_folders)
         );
 
         _graphics = new GraphicsDeviceManager(this) { PreferMultiSampling = true };
         _graphics.PreparingDeviceSettings += PreparingDeviceSettings;
 
-        _displayController = new DisplayController(
-            this,
-            _graphics,
-            _userDataService.DisplaySettings
-        );
+        _displayController = new DisplayController(this, _graphics, _userDataService.Settings);
         Components.Add(_displayController);
 
         // 允许用户拉伸窗口

@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Nine.Screens;
 using OpenSolarMax.Game.Platform;
-using OpenSolarMax.Game.UserData.Display;
+using OpenSolarMax.Game.UserData;
 using OpenSolarMax.Game.Utils;
 using XNAGame = Microsoft.Xna.Framework.Game;
 
@@ -16,7 +16,7 @@ namespace OpenSolarMax.Game;
 internal sealed class DisplayController : GameComponent
 {
     private readonly GraphicsDeviceManager _graphics;
-    private readonly IDisplaySettingsService _displaySettingsService;
+    private readonly IUserSettingsService _userSettings;
     private readonly Rectangle _startupDisplay;
 
     private ScreenManager _screenManager = null!;
@@ -33,8 +33,7 @@ internal sealed class DisplayController : GameComponent
     private Rectangle ResolveStartupDisplay()
     {
         var displayIndex =
-            _displaySettingsService.DisplayIndex
-            ?? SdlWindow.GetWindowDisplayIndex(Game.Window.Handle);
+            _userSettings.DisplayIndex ?? SdlWindow.GetWindowDisplayIndex(Game.Window.Handle);
         if (displayIndex >= SdlWindow.GetDisplayCount())
             displayIndex = 0;
 
@@ -61,10 +60,10 @@ internal sealed class DisplayController : GameComponent
     private void SaveDisplaySettings()
     {
         var displayIndex = SdlWindow.GetWindowDisplayIndex(Game.Window.Handle);
-        _displaySettingsService.WindowWidth = _windowedSize.X;
-        _displaySettingsService.WindowHeight = _windowedSize.Y;
-        _displaySettingsService.IsFullScreen = _isFullScreen;
-        _displaySettingsService.DisplayIndex = displayIndex;
+        _userSettings.WindowWidth = _windowedSize.X;
+        _userSettings.WindowHeight = _windowedSize.Y;
+        _userSettings.IsFullScreen = _isFullScreen;
+        _userSettings.DisplayIndex = displayIndex;
     }
 
     private void HandleGameActivated(object? sender, EventArgs e) =>
@@ -81,19 +80,16 @@ internal sealed class DisplayController : GameComponent
     public DisplayController(
         XNAGame game,
         GraphicsDeviceManager graphics,
-        IDisplaySettingsService displaySettingsService
+        IUserSettingsService userSettings
     )
         : base(game)
     {
         _graphics = graphics;
-        _displaySettingsService = displaySettingsService;
+        _userSettings = userSettings;
 
         _startupDisplay = ResolveStartupDisplay();
-        _isFullScreen = displaySettingsService.IsFullScreen;
-        _windowedSize = new Point(
-            displaySettingsService.WindowWidth,
-            displaySettingsService.WindowHeight
-        );
+        _isFullScreen = userSettings.IsFullScreen;
+        _windowedSize = new Point(userSettings.WindowWidth, userSettings.WindowHeight);
 
         var initialBackBufferSize = _isFullScreen ? _startupDisplay.Size : _windowedSize;
         graphics.PreferredBackBufferWidth = initialBackBufferSize.X;
