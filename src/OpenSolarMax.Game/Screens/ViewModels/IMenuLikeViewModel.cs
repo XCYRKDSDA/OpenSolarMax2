@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Microsoft.Xna.Framework.Graphics;
+using OneOf;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.UI;
 
@@ -14,7 +15,7 @@ internal interface IMenuLikeViewModel : IViewModel
 
     int PrimaryItemIndex { get; set; }
 
-    IFadableImage PrimaryItemPreview { get; }
+    OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)> PrimaryItemPreview { get; }
 
     Texture2D? PrimaryItemBackground { get; }
 
@@ -25,7 +26,7 @@ internal interface IMenuLikeViewModel : IViewModel
 
     int? SecondaryItemIndex { get; set; }
 
-    IFadableImage? SecondaryItemPreview { get; }
+    OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>? SecondaryItemPreview { get; }
 
     Texture2D? SecondaryItemBackground { get; }
 
