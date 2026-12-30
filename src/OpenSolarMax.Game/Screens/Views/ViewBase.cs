@@ -1,6 +1,8 @@
+using System.ComponentModel;
 using Microsoft.Xna.Framework;
 using Nine.Screens;
 using OpenSolarMax.Game.Screens.ViewModels;
+using OpenSolarMax.Game.UserData;
 
 namespace OpenSolarMax.Game.Screens.Views;
 
@@ -15,7 +17,7 @@ internal abstract class ViewBase<T> : IScreen
     {
         ViewModel = viewModel;
         UiServices = uiServices;
-        uiServices.UiScaleChanged += HandleUiScaleChanged;
+        uiServices.UserData.Settings.PropertyChanged += SettingsOnPropertyChanged;
     }
 
     public virtual void OnActivated()
@@ -34,6 +36,11 @@ internal abstract class ViewBase<T> : IScreen
 
     public virtual void OnWindowSizeChanged(Point size) { }
 
+    /// <summary>
+    /// 当前的界面缩放倍率，由用户设置中的界面尺寸档位换算得到
+    /// </summary>
+    protected float UiScale => UiServices.UserData.Settings.UiScale.GetScale();
+
     protected virtual void OnUiScaleChanged(float uiScale) { }
 
     public virtual void Update(GameTime gameTime)
@@ -45,10 +52,13 @@ internal abstract class ViewBase<T> : IScreen
 
     public virtual void Dispose()
     {
-        UiServices.UiScaleChanged -= HandleUiScaleChanged;
+        UiServices.UserData.Settings.PropertyChanged -= SettingsOnPropertyChanged;
         ViewModel.Dispose();
     }
 
-    private void HandleUiScaleChanged(object? sender, EventArgs e) =>
-        OnUiScaleChanged(UiServices.UiScale);
+    private void SettingsOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(IUserSettingsService.UiScale))
+            OnUiScaleChanged(UiScale);
+    }
 }

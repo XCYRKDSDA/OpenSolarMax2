@@ -23,13 +23,8 @@ namespace OpenSolarMax.Game;
 
 public class SolarMax : XNAGame, IUiServices
 {
-    // 是否已调用 Initialize
-    private bool _initialized;
-
     private readonly GraphicsDeviceManager _graphics;
     private readonly DisplayController _displayController;
-
-    private float _uiScale = 1f;
 
     private Envs _envs;
     private Paths _paths;
@@ -108,28 +103,29 @@ public class SolarMax : XNAGame, IUiServices
     public ScreenManager ScreenManager => _globalScreenManager;
 
     /// <summary>
-    /// 运行时 UI 缩放选项，默认 1.0。
+    /// 按音效音量设置音效总线。音量取值为 0 到 100 的整数，对应总线音量 0 到 1；
+    /// 同时作用于关卡音效总线与界面音效总线
     /// </summary>
-    public float UiScale
+    private void ApplySfxVolume(int volume)
     {
-        get => _uiScale;
-        set
-        {
-            if (!float.IsFinite(value) || value <= 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            if (_uiScale == value)
-                return;
-
-            // 在初始化之前只记录，不触发回调
-            _uiScale = value;
-            if (!_initialized)
-                return;
-
-            UiScaleChanged?.Invoke(this, EventArgs.Empty);
-        }
+        var busVolume = volume / 100f;
+        _audioBuses.LevelSFX.Volume = busVolume;
+        _audioBuses.UISFX.Volume = busVolume;
     }
 
-    public event EventHandler? UiScaleChanged;
+    /// <summary>
+    /// 按音乐音量设置音乐总线。音量取值为 0 到 100 的整数，对应总线音量 0 到 1
+    /// </summary>
+    private void ApplyMusicVolume(int volume) => _audioBuses.Music.Volume = volume / 100f;
+
+    private void SettingsOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        var settings = _userDataService.Settings;
+        if (e.PropertyName == nameof(IUserSettingsService.SfxVolume))
+            ApplySfxVolume(settings.SfxVolume);
+        else if (e.PropertyName == nameof(IUserSettingsService.MusicVolume))
+            ApplyMusicVolume(settings.MusicVolume);
+    }
 
     private void PreparingDeviceSettings(object? sender, PreparingDeviceSettingsEventArgs e)
     {
@@ -176,6 +172,11 @@ public class SolarMax : XNAGame, IUiServices
             new AudioBusController(_globalFmodSystem, "bus:/UISFX")
         );
 
+        // 应用已保存的音量，并在音量被修改后重新应用对应的总线
+        ApplySfxVolume(_userDataService.Settings.SfxVolume);
+        ApplyMusicVolume(_userDataService.Settings.MusicVolume);
+        _userDataService.Settings.PropertyChanged += SettingsOnPropertyChanged;
+
         // 初始化全局音乐管理器
         _musicManager = new MusicManager(this);
         Components.Add(_musicManager);
@@ -187,7 +188,6 @@ public class SolarMax : XNAGame, IUiServices
         _displayController.MoveWindowToStartupDisplay();
 
         base.Initialize();
-        _initialized = true;
     }
 
     protected override void LoadContent()

@@ -68,7 +68,7 @@ internal class MenuLikeView
         : base(viewModel, uiServices)
     {
         _desktop = new Desktop();
-        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -244,8 +244,6 @@ internal class MenuLikeView
             is not Widget content
         )
             throw new InvalidOperationException($"无法创建类型为 {part.ViewType} 的控件");
-        content.HorizontalAlignment = HorizontalAlignment.Center;
-        content.VerticalAlignment = VerticalAlignment.Center;
         return content;
     }
 
@@ -257,7 +255,7 @@ internal class MenuLikeView
     /// <param name="part">该位置现有的控件，没有时为空</param>
     /// <remarks>
     /// 内容为部件时，内容为 (控件类型, 要显示的数据)，创建出的控件须满足：
-    /// 构造函数为 (数据, IUiServices)；在构造函数中构建子控件；
+    /// 构造函数为 (数据, IUiServices)；在构造函数中构建子控件并自行设定对齐方式；
     /// 订阅了数据的控件实现 IDisposable，在 Dispose 中取消订阅
     /// </remarks>
     private void ShowItemPreview(
@@ -399,10 +397,7 @@ internal class MenuLikeView
             rel =>
                 (rel.Multiplier ?? _defaultMultiplier)
                 * _scrollViewer.ItemSpacing
-                * DisplayMetrics.GetDrawScale(
-                    UiServices.ScreenManager.WindowSize,
-                    UiServices.UiScale
-                )
+                * DisplayMetrics.GetDrawScale(UiServices.ScreenManager.WindowSize, UiScale)
                 / scale
         );
 
@@ -543,7 +538,7 @@ internal class MenuLikeView
     public override void OnWindowSizeChanged(Point size)
     {
         base.OnWindowSizeChanged(size);
-        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.ApplyUiScale(size, UiScale);
         _desktop.UpdateLayout();
     }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Apos.Shapes;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Game;
@@ -81,6 +82,12 @@ public sealed class TestGameServices : IGameServices, IDisposable
 
     private sealed class MemoryUserSettingsService : IUserSettingsService
     {
+        private int _sfxVolume = 100;
+        private int _musicVolume = 100;
+        private UiScaleSize _uiScale = UiScaleSize.Medium;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
         public int WindowWidth { get; set; } = 1920;
 
         public int WindowHeight { get; set; } = 1080;
@@ -89,11 +96,35 @@ public sealed class TestGameServices : IGameServices, IDisposable
 
         public int? DisplayIndex { get; set; }
 
-        public int SfxVolume { get; set; } = 100;
+        public int SfxVolume
+        {
+            get => _sfxVolume;
+            set
+            {
+                _sfxVolume = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SfxVolume)));
+            }
+        }
 
-        public int MusicVolume { get; set; } = 100;
+        public int MusicVolume
+        {
+            get => _musicVolume;
+            set
+            {
+                _musicVolume = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MusicVolume)));
+            }
+        }
 
-        public UiScaleSize UiScale { get; set; } = UiScaleSize.Medium;
+        public UiScaleSize UiScale
+        {
+            get => _uiScale;
+            set
+            {
+                _uiScale = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UiScale)));
+            }
+        }
     }
 
     private sealed class MemoryLevelProgressService : ILevelProgressService
