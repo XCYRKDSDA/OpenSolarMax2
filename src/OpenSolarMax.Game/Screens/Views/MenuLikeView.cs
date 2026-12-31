@@ -471,19 +471,19 @@ internal class MenuLikeView
         // 再叠加整体背景透明度 _commonBackgroundAlpha：
         // 从上向下逐层计算倍率，使逐层 AlphaBlend 的结果等同于整组背景按 _commonBackgroundAlpha 淡入淡出。
         // 设上方各层的总透射率为 T，则该层倍率为 α*T / (1 - α*(1-T))；
-        // 分母为 0 表示该层已被上层完全遮住，倍率取 0。
+        // 分母为 0 表示该层已被上层完全盖住，倍率取 1，不再跳过绘制。
         var primaryTransmittance = 1 - primaryOpacity;
         var belowPrimaryTransmittance = primaryTransmittance * (1 - secondaryOpacity);
         var primaryMultiplier = _commonBackgroundAlpha;
         var secondaryDenominator = 1 - _commonBackgroundAlpha * (1 - primaryTransmittance);
         var secondaryMultiplier =
             secondaryDenominator == 0
-                ? 0
+                ? 1
                 : _commonBackgroundAlpha * primaryTransmittance / secondaryDenominator;
         var pageDenominator = 1 - _commonBackgroundAlpha * (1 - belowPrimaryTransmittance);
         var pageMultiplier =
             pageDenominator == 0
-                ? 0
+                ? 1
                 : _commonBackgroundAlpha * belowPrimaryTransmittance / pageDenominator;
 
         _pageBackground.Opacity = pageMultiplier;

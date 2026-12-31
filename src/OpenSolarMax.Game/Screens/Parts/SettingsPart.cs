@@ -39,7 +39,7 @@ internal sealed class SettingsPart : Panel, IDisposable
     /// </summary>
     private const int _buttonPadding = 11;
 
-    private static readonly Color _textColor = new(0xff, 0x75, 0xbb);
+    private static readonly Color _textColor = new(0xff, 0xcc, 0xe5);
 
     /// <summary>
     /// 档位按钮选中时文字后面的底色，取文字颜色，透明度 0.2，与原版一致
