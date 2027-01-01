@@ -60,6 +60,7 @@ public class LevelModScanningTests(GraphicsDeviceFixture deviceFixture)
     private static TestFolders CreateFoldersFromCase(string caseDir) =>
         new(
             new MemoryFileSystem(),
+            new MemoryFileSystem(),
             RootFileSystem(caseDir, "behaviors"),
             RootFileSystem(caseDir, "content"),
             RootFileSystem(caseDir, "levels")

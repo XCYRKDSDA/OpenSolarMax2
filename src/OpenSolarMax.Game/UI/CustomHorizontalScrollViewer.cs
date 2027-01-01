@@ -557,6 +557,25 @@ public sealed class CustomHorizontalScrollViewer : Container
         return (float)((lastPosition - firstPosition) / span);
     }
 
+    /// <summary>
+    /// 判断触点是否落在预览面板内会处理按下的子控件上。
+    /// 自身不处理输入的控件通过 <see cref="Widget.InputFallsThrough"/> 声明，不参与命中
+    /// </summary>
+    private bool IsTouchOnChildWidget(Point touchPosition)
+    {
+        var hit = HitTest(touchPosition);
+        if (hit is null || hit == _previewPanel || hit.Opacity <= 0)
+            return false;
+
+        for (var widget = hit.Parent; widget is not null; widget = widget.Parent)
+        {
+            if (widget == _previewPanel)
+                return true;
+        }
+
+        return false;
+    }
+
     public override void OnTouchDown()
     {
         base.OnTouchDown();
@@ -566,6 +585,10 @@ public sealed class CustomHorizontalScrollViewer : Container
 
         // 触控只认第一处落点，已有未抬起的触点时忽略后续落点
         if (_pointerState != PointerState.None)
+            return;
+
+        // 落点在预览面板内的子控件上时，按下交给该控件处理
+        if (IsTouchOnChildWidget(pressPoint))
             return;
 
         _pressPoint = pressPoint;

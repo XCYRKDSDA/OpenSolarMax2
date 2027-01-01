@@ -92,6 +92,7 @@ public class LevelSessionPlayingPhaseTransitionTest(GraphicsDeviceFixture device
         );
         var folders = new TestFolders(
             new MemoryFileSystem(),
+            new MemoryFileSystem(),
             RootFileSystem(caseDir, "behaviors"),
             new MemoryFileSystem(),
             RootFileSystem(caseDir, "levels")

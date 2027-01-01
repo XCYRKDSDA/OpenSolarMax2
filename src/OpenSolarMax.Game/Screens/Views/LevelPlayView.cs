@@ -78,7 +78,7 @@ internal class LevelPlayView
         #region 初始化 UI
 
         _desktop = new Desktop();
-        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -464,7 +464,7 @@ internal class LevelPlayView
     {
         base.OnWindowSizeChanged(size);
         ResizeUiRenderTarget(size);
-        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.ApplyUiScale(size, UiScale);
         _desktop.UpdateLayout();
     }
 
@@ -533,10 +533,7 @@ internal class LevelPlayView
         _desktop.UpdateLayout(); // 强行排版一次
         var worldView = _floatingWorldView ?? _embeddingWorldView; // 优先选用悬浮的世界视图控件以应用动画
         var viewport = new Viewport(worldView.GetRoundedActualBoundsInDevice());
-        var uiDrawScale = DisplayMetrics.GetDrawScale(
-            UiServices.ScreenManager.WindowSize,
-            UiServices.UiScale
-        );
+        var uiDrawScale = DisplayMetrics.GetDrawScale(UiServices.ScreenManager.WindowSize, UiScale);
         ViewModel.World.Query(
             new QueryDescription().WithAll<Viewport, RenderSettings>(),
             (ref Viewport viewport2, ref RenderSettings renderSettings) =>

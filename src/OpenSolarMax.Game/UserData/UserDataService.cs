@@ -1,4 +1,3 @@
-using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 
 namespace OpenSolarMax.Game.UserData;
@@ -8,10 +7,10 @@ namespace OpenSolarMax.Game.UserData;
 /// </summary>
 internal sealed class UserDataService(
     ILevelProgressService levelProgress,
-    IDisplaySettingsService displaySettings
+    IUserSettingsService settings
 ) : IUserDataService
 {
     public ILevelProgressService LevelProgress => levelProgress;
 
-    public IDisplaySettingsService DisplaySettings => displaySettings;
+    public IUserSettingsService Settings => settings;
 }

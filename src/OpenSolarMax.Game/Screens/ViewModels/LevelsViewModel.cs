@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Nine.Assets;
+using OneOf;
 using OpenSolarMax.Game.Level;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Screens.Pages;
@@ -43,7 +44,7 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
     private int _primaryItemIndex;
 
     [ObservableProperty]
-    private IFadableImage _primaryItemPreview;
+    private OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)> _primaryItemPreview;
 
     [ObservableProperty]
     private Texture2D? _secondaryItemBackground;
@@ -52,7 +53,7 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
     private int? _secondaryItemIndex;
 
     [ObservableProperty]
-    private IFadableImage? _secondaryItemPreview;
+    private OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>? _secondaryItemPreview;
 
     [ObservableProperty]
     private ICommand _selectItemCommand;
@@ -122,9 +123,10 @@ internal partial class LevelsViewModel : ViewModelBase, IMenuLikeViewModel
 
     partial void OnSecondaryItemIndexChanged(int? value)
     {
-        SecondaryItemPreview = value is null
-            ? null
-            : new WorldRenderer(
+        if (value is null)
+            SecondaryItemPreview = null;
+        else
+            SecondaryItemPreview = new WorldRenderer(
                 _loadedLevelPreviews[value.Value].Preview.Value.World,
                 _loadedLevelPreviews[value.Value].Preview.Value.RenderSystems,
                 UiServices.GraphicsDevice

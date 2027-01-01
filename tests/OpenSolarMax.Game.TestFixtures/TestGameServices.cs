@@ -1,9 +1,9 @@
+using System.ComponentModel;
 using Apos.Shapes;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSolarMax.Game;
 using OpenSolarMax.Game.Audio;
 using OpenSolarMax.Game.UserData;
-using OpenSolarMax.Game.UserData.Display;
 using OpenSolarMax.Game.UserData.Progress;
 using FmodStudioSystem = FMOD.Studio.System;
 
@@ -77,12 +77,17 @@ public sealed class TestGameServices : IGameServices, IDisposable
     {
         public ILevelProgressService LevelProgress { get; } = new MemoryLevelProgressService();
 
-        public IDisplaySettingsService DisplaySettings { get; } =
-            new MemoryDisplaySettingsService();
+        public IUserSettingsService Settings { get; } = new MemoryUserSettingsService();
     }
 
-    private sealed class MemoryDisplaySettingsService : IDisplaySettingsService
+    private sealed class MemoryUserSettingsService : IUserSettingsService
     {
+        private int _sfxVolume = 100;
+        private int _musicVolume = 100;
+        private UiScaleSize _uiScale = UiScaleSize.Medium;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
         public int WindowWidth { get; set; } = 1920;
 
         public int WindowHeight { get; set; } = 1080;
@@ -90,6 +95,36 @@ public sealed class TestGameServices : IGameServices, IDisposable
         public bool IsFullScreen { get; set; }
 
         public int? DisplayIndex { get; set; }
+
+        public int SfxVolume
+        {
+            get => _sfxVolume;
+            set
+            {
+                _sfxVolume = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SfxVolume)));
+            }
+        }
+
+        public int MusicVolume
+        {
+            get => _musicVolume;
+            set
+            {
+                _musicVolume = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MusicVolume)));
+            }
+        }
+
+        public UiScaleSize UiScale
+        {
+            get => _uiScale;
+            set
+            {
+                _uiScale = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UiScale)));
+            }
+        }
     }
 
     private sealed class MemoryLevelProgressService : ILevelProgressService

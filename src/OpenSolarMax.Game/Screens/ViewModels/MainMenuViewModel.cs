@@ -4,10 +4,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FontStashSharp;
 using FontStashSharp.RichText;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Myra;
 using Nine.Animations;
+using OneOf;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Screens.Pages;
+using OpenSolarMax.Game.Screens.Parts;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Sessions;
 using OpenSolarMax.Game.UI;
@@ -25,7 +29,24 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
 {
     #region Models
 
-    private readonly List<IFadableImage> _builtinPreviews = [];
+    private readonly List<
+        OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>
+    > _builtinPreviews = [];
+
+    /// <summary>
+    /// 设置条目的背景：盖住整个视口的半透明黑色
+    /// </summary>
+    private static Texture2D CreateShade()
+    {
+        var shade = new Texture2D(MyraEnvironment.GraphicsDevice, 16, 9);
+        shade.SetData(Enumerable.Repeat(new Color(0, 0, 0, 192), 16 * 9).ToArray());
+        return shade;
+    }
+
+    /// <summary>
+    /// 内置条目的背景，与 <see cref="_builtinPreviews"/> 逐项对应；没有背景的条目为空
+    /// </summary>
+    private readonly List<Texture2D?> _builtinBackgrounds = [];
 
     private readonly List<PreviewableLevelMod> _levelMods;
 
@@ -39,6 +60,8 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
     [ObservableProperty]
     private Texture2D _pageBackground;
 
+    private readonly Texture2D _settingsShade;
+
     [ObservableProperty]
     private Texture2D? _primaryItemBackground;
 
@@ -46,7 +69,7 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
     private int _primaryItemIndex;
 
     [ObservableProperty]
-    private IFadableImage _primaryItemPreview;
+    private OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)> _primaryItemPreview;
 
     [ObservableProperty]
     private Texture2D? _secondaryItemBackground;
@@ -55,7 +78,7 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
     private int? _secondaryItemIndex;
 
     [ObservableProperty]
-    private IFadableImage? _secondaryItemPreview;
+    private OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>? _secondaryItemPreview;
 
     [ObservableProperty]
     private ICommand _selectItemCommand;
@@ -81,12 +104,13 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
         _levelMods = levelMods;
         _gameSession = gameSession;
 
-        _items = ["Editor", "Mods", "OS", .. _levelMods.Select(m => m.Info.ShortName)];
+        _items = ["Editor", "Mods", "Settings", "OS", .. _levelMods.Select(m => m.Info.ShortName)];
 
         _selectItemCommand = new RelayCommand<int>(OnSelectItem);
         _pageBackground = uiServices.Assets.Load<Texture2D>(Content.Background_png);
+        _settingsShade = CreateShade();
 
-        // 加载 默认、模组、编辑器 的预览
+        // 加载内置条目（编辑器、模组、设置、OS）的内容
 
         _builtinPreviews.Add(
             new FadableRichText(
@@ -99,6 +123,7 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
                 }
             )
         );
+        _builtinBackgrounds.Add(null);
 
         _builtinPreviews.Add(
             new FadableRichText(
@@ -111,6 +136,10 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
                 }
             )
         );
+        _builtinBackgrounds.Add(null);
+
+        _builtinPreviews.Add((typeof(SettingsPart), new SettingsPartViewModel(uiServices)));
+        _builtinBackgrounds.Add(_settingsShade);
 
         _builtinPreviews.Add(
             new FadableRichText(
@@ -124,6 +153,7 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
                 new Smooth()
             )
         );
+        _builtinBackgrounds.Add(null);
 
         // 移动到默认位置
         InitializeIndex = _builtinPreviews.Count - 1;
@@ -143,13 +173,15 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
         if (index < _builtinPreviews.Count)
         {
             PrimaryItemPreview = _builtinPreviews[index];
-            PrimaryItemBackground = null;
-            PrimaryItemBackgroundTextureAnchor = null;
+            PrimaryItemBackground = _builtinBackgrounds[index];
+            PrimaryItemBackgroundTextureAnchor = _builtinBackgrounds[index] is null ? null : 0;
         }
         else
         {
             index -= _builtinPreviews.Count;
-            PrimaryItemPreview = _levelMods[index].Preview;
+            PrimaryItemPreview = OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>.FromT0(
+                _levelMods[index].Preview
+            );
             PrimaryItemBackground = _levelMods[index].Background;
             PrimaryItemBackgroundTextureAnchor = _levelMods[index].Background is null
                 ? null
@@ -164,13 +196,18 @@ internal partial class MainMenuViewModel : ViewModelBase, IMenuLikeViewModel, IV
             if (index < _builtinPreviews.Count)
             {
                 SecondaryItemPreview = _builtinPreviews[index];
-                SecondaryItemBackground = null;
-                SecondaryItemBackgroundTextureAnchor = null;
+                SecondaryItemBackground = _builtinBackgrounds[index];
+                SecondaryItemBackgroundTextureAnchor = _builtinBackgrounds[index] is null
+                    ? null
+                    : 0;
             }
             else
             {
                 index -= _builtinPreviews.Count;
-                SecondaryItemPreview = _levelMods[index].Preview;
+                SecondaryItemPreview = OneOf<
+                    IFadableImage,
+                    (Type ViewType, IViewModel ViewModel)
+                >.FromT0(_levelMods[index].Preview);
                 SecondaryItemBackground = _levelMods[index].Background;
                 SecondaryItemBackgroundTextureAnchor = _levelMods[index].Background is null
                     ? null

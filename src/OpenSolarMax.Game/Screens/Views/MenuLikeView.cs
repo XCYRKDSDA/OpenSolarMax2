@@ -11,6 +11,7 @@ using Myra.Graphics2D.Brushes;
 using Myra.Graphics2D.TextureAtlases;
 using Myra.Graphics2D.UI;
 using Nine.Screens;
+using OneOf;
 using OpenSolarMax.Game.Modding;
 using OpenSolarMax.Game.Screens.Transitions;
 using OpenSolarMax.Game.Screens.ViewModels;
@@ -35,10 +36,11 @@ internal class MenuLikeView
     // 相对间距未声明倍数时使用的默认倍率
     private const float _defaultMultiplier = 2;
 
-    private readonly FadableImage _primaryPreview,
-        _secondaryPreview;
     private readonly Button _backwardButton;
     private readonly CustomHorizontalScrollViewer _scrollViewer;
+
+    private Widget? _primaryPart;
+    private Widget? _secondaryPart;
     private FadableImage? _floatingPreview;
 
     // 暂存的 reveal 条目索引, 在本界面激活时应用
@@ -66,7 +68,7 @@ internal class MenuLikeView
         : base(viewModel, uiServices)
     {
         _desktop = new Desktop();
-        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiServices.UiScale);
+        _desktop.ApplyUiScale(UiServices.ScreenManager.WindowSize, UiScale);
         _rootPanel = new Panel();
         _desktop.Root = _rootPanel;
 
@@ -142,22 +144,6 @@ internal class MenuLikeView
             viewModel.InitializeIndex
         );
 
-        _primaryPreview = new FadableImage()
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            FadeIn = 1,
-        };
-        _secondaryPreview = new FadableImage()
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            FadeIn = 0,
-            Opacity = 0,
-        };
-        _scrollViewer.PreviewPanel.Widgets.Add(_primaryPreview);
-        _scrollViewer.PreviewPanel.Widgets.Add(_secondaryPreview);
-
         var grid = new Grid();
         grid.RowsProportions.Add(Proportion.Auto);
         grid.RowsProportions.Add(Proportion.Fill);
@@ -181,7 +167,7 @@ internal class MenuLikeView
         }
         // 放在初始 Focus 设置之后，避免构造期 Focus 写入触发 Scrolled，把初始焦点位移再次累加到已初始化的纹理锚点
         _scrollViewer.Scrolled += ScrollViewerOnScrolled;
-        _primaryPreview.Renderable = viewModel.PrimaryItemPreview;
+        ShowItemPreview(viewModel.PrimaryItemPreview, ref _primaryPart);
 
         // 绑定 view model
 
@@ -208,6 +194,111 @@ internal class MenuLikeView
             Font = UiServices.Assets.Load<FontSystem>(Content.Fonts.Downlink_gav1_ttf).GetFont(40),
         };
 
+    /// <summary>
+    /// 设置预览位置控件的不透明度。控件存在并完成设置时返回 true，否则返回 false。
+    /// 只改不透明度，不改动显示状态：不透明度为 0 的控件仍参与布局，过渡需要读取它的边界
+    /// </summary>
+    private static bool TrySetPartOpacity(Widget? part, float opacity)
+    {
+        if (part is null)
+            return false;
+        part.Opacity = opacity;
+        return true;
+    }
+
+    /// <summary>
+    /// 设置预览位置控件的淡入程度。仅 <see cref="FadableImage"/> 保存淡入程度并在绘制时应用，
+    /// 设置成功返回 true；其他控件没有淡入程度，不改动控件并返回 false
+    /// </summary>
+    private static bool TrySetPartFadeIn(Widget? part, float fadeIn)
+    {
+        if (part is not FadableImage image)
+            return false;
+        image.FadeIn = fadeIn;
+        return true;
+    }
+
+    /// <summary>
+    /// 按当前滚动位置更新两个预览位置控件的显示效果：主条目内容随偏离焦点的程度淡出，次条目位置不显示
+    /// </summary>
+    private void UpdatePartEffect()
+    {
+        var focus = _scrollViewer.Focus;
+        var absOffset = double.IsNaN(focus.NormalizedOffset) ? 0 : Math.Abs(focus.NormalizedOffset);
+        var primaryFadeIn = (float)Math.Max(1 - absOffset, 0);
+
+        // 没有淡入程度的控件以不透明度表示淡入程度
+        if (!TrySetPartFadeIn(_primaryPart, primaryFadeIn))
+            TrySetPartOpacity(_primaryPart, primaryFadeIn);
+        if (!TrySetPartFadeIn(_secondaryPart, 0))
+            TrySetPartOpacity(_secondaryPart, 0);
+    }
+
+    /// <summary>
+    /// 创建部件控件。对部件控件的要求见 <see cref="ShowItemPreview"/>
+    /// </summary>
+    private Widget CreatePart((Type ViewType, IViewModel ViewModel) part)
+    {
+        if (
+            Activator.CreateInstance(part.ViewType, part.ViewModel, UiServices)
+            is not Widget content
+        )
+            throw new InvalidOperationException($"无法创建类型为 {part.ViewType} 的控件");
+        return content;
+    }
+
+    /// <summary>
+    /// 把条目内容显示到指定的预览位置：内容为图片时放显示该图片的 <see cref="FadableImage"/>，
+    /// 内容为部件时放部件控件，内容为空时该位置不放控件。
+    /// 该位置原有的控件先被移除并释放
+    /// </summary>
+    /// <param name="part">该位置现有的控件，没有时为空</param>
+    /// <remarks>
+    /// 内容为部件时，内容为 (控件类型, 要显示的数据)，创建出的控件须满足：
+    /// 构造函数为 (数据, IUiServices)；在构造函数中构建子控件并自行设定对齐方式；
+    /// 订阅了数据的控件实现 IDisposable，在 Dispose 中取消订阅
+    /// </remarks>
+    private void ShowItemPreview(
+        OneOf<IFadableImage, (Type ViewType, IViewModel ViewModel)>? preview,
+        ref Widget? part
+    )
+    {
+        // 检查是否已有部件，若已有则先移除
+        if (part is { } previous)
+        {
+            _scrollViewer.PreviewPanel.Widgets.Remove(previous);
+            if (previous is IDisposable disposable)
+                disposable.Dispose();
+            part = null;
+        }
+
+        if (preview is null)
+            return;
+
+        var content = preview.Value.Match(
+            image => new FadableImage()
+            {
+                Renderable = image,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+            part => CreatePart(part)
+        );
+        _scrollViewer.PreviewPanel.Widgets.Add(content);
+        part = content;
+
+        // 新控件的显示效果立即与当前滚动位置对应
+        UpdatePartEffect();
+    }
+
+    /// <summary>
+    /// 取主条目预览控件。进入过渡时主条目内容必须是图片，否则抛出异常
+    /// </summary>
+    private FadableImage GetPrimaryPartAsImage() =>
+        _primaryPart is FadableImage image
+            ? image
+            : throw new InvalidOperationException("过渡要求主条目内容为图片");
+
     private void ViewModelOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(IMenuLikeViewModel.PrimaryItemBackground))
@@ -215,9 +306,9 @@ internal class MenuLikeView
         else if (e.PropertyName == nameof(IMenuLikeViewModel.SecondaryItemBackground))
             _secondaryBackground.Texture = ViewModel.SecondaryItemBackground;
         else if (e.PropertyName == nameof(IMenuLikeViewModel.PrimaryItemPreview))
-            _primaryPreview.Renderable = ViewModel.PrimaryItemPreview;
+            ShowItemPreview(ViewModel.PrimaryItemPreview, ref _primaryPart);
         else if (e.PropertyName == nameof(IMenuLikeViewModel.SecondaryItemPreview))
-            _secondaryPreview.Renderable = ViewModel.SecondaryItemPreview;
+            ShowItemPreview(ViewModel.SecondaryItemPreview, ref _secondaryPart);
         else if (e.PropertyName == nameof(IMenuLikeViewModel.Items))
         {
             _scrollViewer.Widgets.Clear();
@@ -306,10 +397,7 @@ internal class MenuLikeView
             rel =>
                 (rel.Multiplier ?? _defaultMultiplier)
                 * _scrollViewer.ItemSpacing
-                * DisplayMetrics.GetDrawScale(
-                    UiServices.ScreenManager.WindowSize,
-                    UiServices.UiScale
-                )
+                * DisplayMetrics.GetDrawScale(UiServices.ScreenManager.WindowSize, UiScale)
                 / scale
         );
 
@@ -353,9 +441,7 @@ internal class MenuLikeView
             ? null
             : focus.Index + Math.Sign(focus.NormalizedOffset);
 
-        _primaryPreview.FadeIn = (float)Math.Max(1 - absOffset, 0);
-        _secondaryPreview.FadeIn = 0;
-        _secondaryPreview.Opacity = primaryOnly ? 0 : 1;
+        UpdatePartEffect();
 
         UpdateBackgroundOpacities();
     }
@@ -385,19 +471,19 @@ internal class MenuLikeView
         // 再叠加整体背景透明度 _commonBackgroundAlpha：
         // 从上向下逐层计算倍率，使逐层 AlphaBlend 的结果等同于整组背景按 _commonBackgroundAlpha 淡入淡出。
         // 设上方各层的总透射率为 T，则该层倍率为 α*T / (1 - α*(1-T))；
-        // 分母为 0 表示该层已被上层完全遮住，倍率取 0。
+        // 分母为 0 表示该层已被上层完全盖住，倍率取 1，不再跳过绘制。
         var primaryTransmittance = 1 - primaryOpacity;
         var belowPrimaryTransmittance = primaryTransmittance * (1 - secondaryOpacity);
         var primaryMultiplier = _commonBackgroundAlpha;
         var secondaryDenominator = 1 - _commonBackgroundAlpha * (1 - primaryTransmittance);
         var secondaryMultiplier =
             secondaryDenominator == 0
-                ? 0
+                ? 1
                 : _commonBackgroundAlpha * primaryTransmittance / secondaryDenominator;
         var pageDenominator = 1 - _commonBackgroundAlpha * (1 - belowPrimaryTransmittance);
         var pageMultiplier =
             pageDenominator == 0
-                ? 0
+                ? 1
                 : _commonBackgroundAlpha * belowPrimaryTransmittance / pageDenominator;
 
         _pageBackground.Opacity = pageMultiplier;
@@ -452,7 +538,7 @@ internal class MenuLikeView
     public override void OnWindowSizeChanged(Point size)
     {
         base.OnWindowSizeChanged(size);
-        _desktop.ApplyUiScale(size, UiServices.UiScale);
+        _desktop.ApplyUiScale(size, UiScale);
         _desktop.UpdateLayout();
     }
 
@@ -561,14 +647,14 @@ internal class MenuLikeView
         // 将预览内容交给悬浮预览控件
         _floatingPreview = new FadableImage()
         {
-            Renderable = _primaryPreview.Renderable,
+            Renderable = GetPrimaryPartAsImage().Renderable,
             FadeIn = 1,
         };
         _rootPanel.Widgets.Add(_floatingPreview);
 
-        // 关闭嵌入的自带控件的渲染；保留 Visible 以便尺寸变化时继续参与布局
-        _primaryPreview.Opacity = 0;
-        _secondaryPreview.Opacity = 0;
+        // 关闭嵌入的自带控件的渲染
+        TrySetPartOpacity(_primaryPart, 0);
+        TrySetPartOpacity(_secondaryPart, 0);
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -582,8 +668,8 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 开启嵌入的自带控件的渲染
-        _secondaryPreview.Opacity = 1;
-        _primaryPreview.Opacity = 1;
+        TrySetPartOpacity(_primaryPart, 1);
+        TrySetPartOpacity(_secondaryPart, 1);
 
         // 移除悬浮预览控件
         _rootPanel.Widgets.Remove(_floatingPreview);
@@ -592,7 +678,7 @@ internal class MenuLikeView
 
     GamePlayTransitionSourceState IVisualConfigurable<GamePlayTransitionSourceState>.GetDefaultVisualState()
     {
-        var sourcePreviewLocation = _primaryPreview.GetRoundedActualBoundsInDesktop();
+        var sourcePreviewLocation = GetPrimaryPartAsImage().GetRoundedActualBoundsInDesktop();
         return new GamePlayTransitionSourceState(
             sourcePreviewLocation,
             _pageBackground.TextureAnchor,
@@ -622,7 +708,7 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionSourceState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Opacity = 0;
+        TrySetPartOpacity(_secondaryPart, 0);
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -641,7 +727,7 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Opacity = 1;
+        TrySetPartOpacity(_secondaryPart, 1);
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;
@@ -653,7 +739,7 @@ internal class MenuLikeView
         ChapterTransitionSourceState state
     )
     {
-        _primaryPreview.Scale = new(state.PreviewScaling);
+        GetPrimaryPartAsImage().Scale = new(state.PreviewScaling);
         _commonBackgroundAlpha = state.BackgroundOpacity;
         UpdateBackgroundOpacities();
         _desktop.Opacity = state.ForegroundOpacity;
@@ -666,7 +752,7 @@ internal class MenuLikeView
     void IVisualConfigurable<ChapterTransitionTargetState>.EnterConfigurationMode()
     {
         // 关闭第二预览
-        _secondaryPreview.Opacity = 0;
+        TrySetPartOpacity(_secondaryPart, 0);
 
         // 关闭背景控制
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Manual;
@@ -685,7 +771,7 @@ internal class MenuLikeView
         _pageBackground.ControlMode = ScrollingBackgroundControlMode.Auto;
 
         // 恢复第二预览
-        _secondaryPreview.Opacity = 1;
+        TrySetPartOpacity(_secondaryPart, 1);
 
         // 恢复透明度
         _commonBackgroundAlpha = 1;
@@ -697,7 +783,8 @@ internal class MenuLikeView
         ChapterTransitionTargetState state
     )
     {
-        _primaryPreview.FadeIn = state.PreviewCustomFadeIn;
+        if (!TrySetPartFadeIn(_primaryPart, state.PreviewCustomFadeIn))
+            TrySetPartOpacity(_primaryPart, state.PreviewCustomFadeIn);
         _commonBackgroundAlpha = state.BackgroundOpacity;
         UpdateBackgroundOpacities();
         _desktop.Opacity = state.ForegroundOpacity;

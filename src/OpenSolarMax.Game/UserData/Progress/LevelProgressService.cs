@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenSolarMax.Game.Utils;
 using Zio;
 
 namespace OpenSolarMax.Game.UserData.Progress;
@@ -67,8 +68,6 @@ internal sealed class LevelProgressService : ILevelProgressService
     {
         lock (_sync)
         {
-            _progressFile.Directory.Create();
-
             // 转成独立快照，避免序列化依赖内部集合类型。
             var state = new JsonProgressState();
             foreach (var pair in _mods)
@@ -86,37 +85,9 @@ internal sealed class LevelProgressService : ILevelProgressService
                 );
             }
 
-            // 临时文件与目标同目录，便于最后原子替换。
-            var tempFile = new FileEntry(
-                _progressFile.FileSystem,
-                _progressFile.Directory.Path
-                    / $".{Path.GetFileName(_progressFile.Path.ToString())}.{Guid.NewGuid():N}.tmp"
+            _progressFile.AtomicWriteAllBytes(
+                JsonSerializer.SerializeToUtf8Bytes(state, _jsonOptions)
             );
-
-            try
-            {
-                using (
-                    var stream = tempFile.Open(FileMode.CreateNew, FileAccess.Write, FileShare.None)
-                )
-                {
-                    JsonSerializer.Serialize(stream, state, _jsonOptions);
-                    stream.Flush();
-                }
-
-                // Zio 0.17.0 的 ReplaceFile 实际由复制和删除组成，可能生成不完整文件。
-                // 同目录移动依赖文件系统的原子重命名语义。
-                File.Move(
-                    tempFile.FileSystem.ConvertPathToInternal(tempFile.Path),
-                    _progressFile.FileSystem.ConvertPathToInternal(_progressFile.Path),
-                    true
-                );
-            }
-            finally
-            {
-                // 保存失败时清理临时文件。
-                if (tempFile.Exists)
-                    tempFile.Delete();
-            }
         }
     }
 }

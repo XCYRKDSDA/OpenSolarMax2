@@ -7,6 +7,11 @@ namespace OpenSolarMax.Game.UI;
 
 public class FadableImage : Widget
 {
+    /// <summary>
+    /// 本控件只负责绘制，不处理输入，按下交给叠放顺序在后的控件
+    /// </summary>
+    public override bool InputFallsThrough(Point localPos) => true;
+
     private IFadableImage? _image;
 
     [Category("Appearance")]
